@@ -14,9 +14,10 @@ import {
   KeyRound,
   QrCode,
 } from 'lucide-react';
-import { AppData, BuildingInfo, BureauRole, ManagedUser } from '../../types';
+import { AppData, Apartment, BuildingInfo, BureauRole, ManagedUser } from '../../types';
 import { HallQrPosterModal } from '../../components/HallQrPosterModal';
 import { exportAppDataJSON } from '../../utils/storage';
+import { cleanSyncPhone, getApartmentContactPhone } from '../../utils/committeeSync';
 import {
   changeBureauPassword,
   createUserRemote,
@@ -55,10 +56,13 @@ export const SettingsPage: React.FC = () => {
     committee: {
       president: data.building.committee?.president || data.building.syndicPresident,
       presidentPhone: data.building.committee?.presidentPhone || data.building.syndicPhone,
+      presidentApartmentId: data.building.committee?.presidentApartmentId,
       treasurer: data.building.committee?.treasurer || '',
       treasurerPhone: data.building.committee?.treasurerPhone || '',
+      treasurerApartmentId: data.building.committee?.treasurerApartmentId,
       technicalLead: data.building.committee?.technicalLead || '',
       technicalLeadPhone: data.building.committee?.technicalLeadPhone || '',
+      technicalLeadApartmentId: data.building.committee?.technicalLeadApartmentId,
     },
   }));
 
@@ -70,10 +74,13 @@ export const SettingsPage: React.FC = () => {
       committee: {
         president: data.building.committee?.president || data.building.syndicPresident,
         presidentPhone: data.building.committee?.presidentPhone || data.building.syndicPhone,
+        presidentApartmentId: data.building.committee?.presidentApartmentId,
         treasurer: data.building.committee?.treasurer || '',
         treasurerPhone: data.building.committee?.treasurerPhone || '',
+        treasurerApartmentId: data.building.committee?.treasurerApartmentId,
         technicalLead: data.building.committee?.technicalLead || '',
         technicalLeadPhone: data.building.committee?.technicalLeadPhone || '',
+        technicalLeadApartmentId: data.building.committee?.technicalLeadApartmentId,
       },
     });
   }, [data.building]);
@@ -109,6 +116,66 @@ export const SettingsPage: React.FC = () => {
   useEffect(() => {
     if (subTab === 'rbac') loadUsers();
   }, [subTab, loadUsers]);
+
+  const occupiedMemberApts = data.apartments.filter((a) => a.occupancy !== 'vacant');
+
+  const formatAptOptionLabel = (apt: Apartment) => {
+    const phone = getApartmentContactPhone(apt);
+    const noPhone = lang === 'ar' ? 'بدون هاتف' : 'Tél. non renseigné';
+    return `${apt.number} — ${apt.resident.name} (${phone || noPhone})`;
+  };
+
+  const handleSelectCommitteeMember = (
+    roleKey: 'president' | 'treasurer' | 'technical',
+    selectedValue: string
+  ) => {
+    const pickedApt =
+      selectedValue && selectedValue !== 'none' && selectedValue !== 'manual'
+        ? data.apartments.find((a) => a.id === selectedValue) || null
+        : null;
+    const pickedName = pickedApt ? pickedApt.resident.name : '';
+    const pickedPhone = pickedApt ? getApartmentContactPhone(pickedApt) : '';
+
+    if (roleKey === 'president') {
+      const nextName = pickedApt ? pickedName : selectedValue === 'none' ? '' : form.syndicPresident;
+      const nextPhone = pickedApt ? pickedPhone : selectedValue === 'none' ? '' : form.syndicPhone;
+      setForm({
+        ...form,
+        syndicPresident: nextName,
+        syndicPhone: nextPhone,
+        committee: {
+          ...(form.committee!),
+          presidentApartmentId: selectedValue,
+          president: nextName,
+          presidentPhone: nextPhone,
+        },
+      });
+    } else if (roleKey === 'treasurer') {
+      const nextName = pickedApt ? pickedName : selectedValue === 'none' ? '' : form.committee?.treasurer || '';
+      const nextPhone = pickedApt ? pickedPhone : selectedValue === 'none' ? '' : form.committee?.treasurerPhone || '';
+      setForm({
+        ...form,
+        committee: {
+          ...(form.committee!),
+          treasurerApartmentId: selectedValue,
+          treasurer: nextName,
+          treasurerPhone: nextPhone,
+        },
+      });
+    } else {
+      const nextName = pickedApt ? pickedName : selectedValue === 'none' ? '' : form.committee?.technicalLead || '';
+      const nextPhone = pickedApt ? pickedPhone : selectedValue === 'none' ? '' : form.committee?.technicalLeadPhone || '';
+      setForm({
+        ...form,
+        committee: {
+          ...(form.committee!),
+          technicalLeadApartmentId: selectedValue,
+          technicalLead: nextName,
+          technicalLeadPhone: nextPhone,
+        },
+      });
+    }
+  };
 
   const handleSaveBuilding = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -274,25 +341,24 @@ export const SettingsPage: React.FC = () => {
             </button>
 
             <div className="flex flex-wrap gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs">
-            {[
-              { id: 'building' as const, icon: <Building2 className="w-3.5 h-3.5" />, label: lang === 'ar' ? 'العمارة واللجنة' : 'Bâtiment & Comité' },
-              { id: 'rbac' as const, icon: <Users className="w-3.5 h-3.5" />, label: lang === 'ar' ? 'الحسابات والصلاحيات' : 'Comptes & Rôles RBAC' },
-              { id: 'buildings' as const, icon: <Building2 className="w-3.5 h-3.5" />, label: lang === 'ar' ? 'تعدد العمارات' : `Multi-Bâtiments (${buildings.length})` },
-              { id: 'backup' as const, icon: <Database className="w-3.5 h-3.5" />, label: lang === 'ar' ? 'النسخ الاحتياطي' : 'Sauvegardes JSON' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setSubTab(tab.id)}
-                className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${
-                  subTab === tab.id
+              {[
+                { id: 'building' as const, icon: <Building2 className="w-3.5 h-3.5" />, label: lang === 'ar' ? 'العمارة واللجنة' : 'Bâtiment & Comité' },
+                { id: 'rbac' as const, icon: <Users className="w-3.5 h-3.5" />, label: lang === 'ar' ? 'الحسابات والصلاحيات' : 'Comptes & Rôles RBAC' },
+                { id: 'buildings' as const, icon: <Building2 className="w-3.5 h-3.5" />, label: lang === 'ar' ? 'تعدد العمارات' : `Multi-Bâtiments (${buildings.length})` },
+                { id: 'backup' as const, icon: <Database className="w-3.5 h-3.5" />, label: lang === 'ar' ? 'النسخ الاحتياطي' : 'Sauvegardes JSON' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setSubTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${subTab === tab.id
                     ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            ))}
+                    }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -411,61 +477,265 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div>
-                <label className="block text-slate-600 dark:text-slate-300 font-semibold mb-1">
-                  {lang === 'ar' ? 'رئيس مكتب السانديك' : 'Président du Bureau Syndic'}
-                </label>
-                <input
-                  type="text"
-                  value={form.syndicPresident}
-                  onChange={(e) => setForm({ ...form, syndicPresident: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
+            <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>
+                      {lang === 'ar'
+                        ? 'أعضاء مكتب السانديك (متزامن مع سكان العمارة وأرقام هواتفهم)'
+                        : 'Membres du Bureau Syndic (synchronisés avec les résidents & téléphones)'}
+                    </span>
+                  </h4>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {lang === 'ar'
+                      ? 'اختر العضو من قائمة الشقق لمزامنة الاسم ورقم الهاتف تلقائياً في كامل التطبيق.'
+                      : 'Sélectionnez un résident du bâtiment pour synchroniser automatiquement son nom, son logement et son numéro de téléphone.'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <label className="block text-slate-600 dark:text-slate-300 font-semibold mb-1">
-                  {lang === 'ar' ? 'هاتف السانديك' : 'Téléphone Syndic'}
-                </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={form.syndicPhone}
-                  onChange={(e) => setForm({ ...form, syndicPhone: e.target.value })}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
-                />
+
+              {/* 1. Président */}
+              <div className="p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/60 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                    {lang === 'ar' ? '1. رئيس مكتب السانديك' : '1. Président du Bureau Syndic'}
+                  </span>
+                  {form.committee?.presidentApartmentId &&
+                    form.committee.presidentApartmentId !== 'none' &&
+                    form.committee.presidentApartmentId !== 'manual' && (
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200">
+                        {data.apartments.find((a) => a.id === form.committee?.presidentApartmentId)?.number || ''}
+                      </span>
+                    )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'اختيار من سكان العمارة' : 'Membre du bâtiment'}
+                    </label>
+                    <select
+                      value={form.committee?.presidentApartmentId || 'manual'}
+                      onChange={(e) => handleSelectCommitteeMember('president', e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    >
+                      {occupiedMemberApts.map((apt) => (
+                        <option key={apt.id} value={apt.id}>
+                          {formatAptOptionLabel(apt)}
+                        </option>
+                      ))}
+                      <option value="manual">
+                        {lang === 'ar' ? '✍️ إدخال يدوي' : '✍️ Saisie libre (hors liste)'}
+                      </option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'الاسم الكامل للرئيس' : 'Nom du Président'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.syndicPresident}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          syndicPresident: e.target.value,
+                          committee: { ...(form.committee!), president: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'رقم هاتف الرئيس' : 'Téléphone Président'}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      placeholder="0661 00 00 00"
+                      value={form.syndicPhone}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          syndicPhone: e.target.value,
+                          committee: { ...(form.committee!), presidentPhone: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                    />
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block text-slate-600 dark:text-slate-300 font-semibold mb-1">
-                  {lang === 'ar' ? 'أمين المال' : 'Trésorier'}
-                </label>
-                <input
-                  type="text"
-                  value={form.committee?.treasurer || ''}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      committee: { ...(form.committee!), treasurer: e.target.value },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
+
+              {/* 2. Trésorier */}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/70 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    {lang === 'ar' ? '2. أمين المال (Trésorier)' : '2. Trésorier du Syndic'}
+                  </span>
+                  {form.committee?.treasurerApartmentId &&
+                    form.committee.treasurerApartmentId !== 'none' &&
+                    form.committee.treasurerApartmentId !== 'manual' && (
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200">
+                        {data.apartments.find((a) => a.id === form.committee?.treasurerApartmentId)?.number || ''}
+                      </span>
+                    )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'اختيار من سكان العمارة' : 'Membre du bâtiment'}
+                    </label>
+                    <select
+                      value={
+                        form.committee?.treasurerApartmentId ||
+                        (form.committee?.treasurer ? 'manual' : 'none')
+                      }
+                      onChange={(e) => handleSelectCommitteeMember('treasurer', e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    >
+                      <option value="none">
+                        {lang === 'ar' ? '— غير معين —' : '— Non désigné —'}
+                      </option>
+                      {occupiedMemberApts.map((apt) => (
+                        <option key={apt.id} value={apt.id}>
+                          {formatAptOptionLabel(apt)}
+                        </option>
+                      ))}
+                      <option value="manual">
+                        {lang === 'ar' ? '✍️ إدخال يدوي' : '✍️ Saisie libre (hors liste)'}
+                      </option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'اسم أمين المال' : 'Nom du Trésorier'}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.committee?.treasurer || ''}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          committee: {
+                            ...(form.committee!),
+                            treasurer: e.target.value,
+                            treasurerApartmentId:
+                              form.committee?.treasurerApartmentId === 'none'
+                                ? 'manual'
+                                : form.committee?.treasurerApartmentId,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'رقم هاتف أمين المال' : 'Téléphone Trésorier'}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      placeholder="0770 00 00 00"
+                      value={form.committee?.treasurerPhone || ''}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          committee: { ...(form.committee!), treasurerPhone: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                    />
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block text-slate-600 dark:text-slate-300 font-semibold mb-1">
-                  {lang === 'ar' ? 'المسؤول التقني' : 'Responsable Technique'}
-                </label>
-                <input
-                  type="text"
-                  value={form.committee?.technicalLead || ''}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      committee: { ...(form.committee!), technicalLead: e.target.value },
-                    })
-                  }
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                />
+
+              {/* 3. Responsable Technique */}
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/70 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    {lang === 'ar' ? '3. المسؤول التقني والصيانة' : '3. Responsable Technique'}
+                  </span>
+                  {form.committee?.technicalLeadApartmentId &&
+                    form.committee.technicalLeadApartmentId !== 'none' &&
+                    form.committee.technicalLeadApartmentId !== 'manual' && (
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200">
+                        {data.apartments.find((a) => a.id === form.committee?.technicalLeadApartmentId)?.number || ''}
+                      </span>
+                    )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'اختيار من سكان العمارة' : 'Membre du bâtiment'}
+                    </label>
+                    <select
+                      value={
+                        form.committee?.technicalLeadApartmentId ||
+                        (form.committee?.technicalLead ? 'manual' : 'none')
+                      }
+                      onChange={(e) => handleSelectCommitteeMember('technical', e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    >
+                      <option value="none">
+                        {lang === 'ar' ? '— غير معين —' : '— Non désigné —'}
+                      </option>
+                      {occupiedMemberApts.map((apt) => (
+                        <option key={apt.id} value={apt.id}>
+                          {formatAptOptionLabel(apt)}
+                        </option>
+                      ))}
+                      <option value="manual">
+                        {lang === 'ar' ? '✍️ إدخال يدوي' : '✍️ Saisie libre (hors liste)'}
+                      </option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'اسم المسؤول التقني' : 'Nom du Responsable Technique'}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.committee?.technicalLead || ''}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          committee: {
+                            ...(form.committee!),
+                            technicalLead: e.target.value,
+                            technicalLeadApartmentId:
+                              form.committee?.technicalLeadApartmentId === 'none'
+                                ? 'manual'
+                                : form.committee?.technicalLeadApartmentId,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                      {lang === 'ar' ? 'رقم هاتف المسؤول التقني' : 'Téléphone Resp. Technique'}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      placeholder="0550 00 00 00"
+                      value={form.committee?.technicalLeadPhone || ''}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          committee: { ...(form.committee!), technicalLeadPhone: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -562,31 +832,72 @@ export const SettingsPage: React.FC = () => {
             </h3>
 
             <div className="space-y-2.5">
-              {users.map((u) => (
-                <div
-                  key={u.id}
-                  className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 text-xs"
-                >
-                  <div>
-                    <div className="font-bold text-slate-900 dark:text-white">{u.fullName}</div>
-                    <div className="text-slate-500 font-mono mt-0.5">
-                      @{u.username} ·{' '}
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold">
-                        {u.role}
-                      </span>
-                    </div>
-                  </div>
+              {users.map((u) => {
+                const matchedApt =
+                  u.role === 'president' && data.building.committee?.presidentApartmentId
+                    ? data.apartments.find((a) => a.id === data.building.committee?.presidentApartmentId)
+                    : u.role === 'treasurer' && data.building.committee?.treasurerApartmentId
+                    ? data.apartments.find((a) => a.id === data.building.committee?.treasurerApartmentId)
+                    : u.role === 'technical' && data.building.committee?.technicalLeadApartmentId
+                    ? data.apartments.find((a) => a.id === data.building.committee?.technicalLeadApartmentId)
+                    : data.apartments.find(
+                        (a) => a.resident.name.trim().toUpperCase() === u.fullName.trim().toUpperCase()
+                      );
+                const rolePhone =
+                  u.role === 'president'
+                    ? cleanSyncPhone(data.building.syndicPhone)
+                    : u.role === 'treasurer'
+                    ? cleanSyncPhone(data.building.committee?.treasurerPhone)
+                    : cleanSyncPhone(data.building.committee?.technicalLeadPhone);
+                const displayPhone =
+                  (matchedApt && getApartmentContactPhone(matchedApt)) || rolePhone || '';
 
-                  {u.username !== 'president' && (
-                    <button
-                      onClick={() => handleDeleteUser(u)}
-                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
+                return (
+                  <div
+                    key={u.id}
+                    className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70 text-xs"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-slate-900 dark:text-white">{u.fullName}</span>
+                        {matchedApt && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-200">
+                            {matchedApt.number}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-slate-500 font-mono mt-0.5 flex flex-wrap items-center gap-1.5">
+                        <span>@{u.username}</span>
+                        <span>·</span>
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold">
+                          {u.role === 'president'
+                            ? t('rolePresident')
+                            : u.role === 'treasurer'
+                            ? t('roleTreasurer')
+                            : t('roleTechnical')}
+                        </span>
+                        {displayPhone && (
+                          <>
+                            <span>·</span>
+                            <span dir="ltr" className="text-slate-700 dark:text-slate-300 font-semibold">
+                              📞 {displayPhone}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {u.username !== 'president' && (
+                      <button
+                        onClick={() => handleDeleteUser(u)}
+                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -597,6 +908,42 @@ export const SettingsPage: React.FC = () => {
             <h3 className="text-sm font-bold text-slate-900 dark:text-white pb-2 border-b border-slate-100 dark:border-slate-800">
               {lang === 'ar' ? 'إضافة عضو مكتب جديد' : 'Nouveau compte Bureau'}
             </h3>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                {lang === 'ar' ? 'اختيار ساكن من العمارة' : 'Sélectionner un membre du bâtiment'}
+              </label>
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  const apt = data.apartments.find((a) => a.id === e.target.value);
+                  if (!apt) return;
+                  const slug = apt.resident.name
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, '_')
+                    .replace(/^_|_$/g, '')
+                    .slice(0, 18);
+                  setNewUser((prev) => ({
+                    ...prev,
+                    fullName: apt.resident.name,
+                    username: prev.username || slug,
+                    ...(apt.resident.syndicRole ? { role: apt.resident.syndicRole } : {}),
+                  }));
+                }}
+                className="w-full px-2.5 py-2 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50/40 dark:bg-emerald-950/20 text-slate-900 dark:text-white"
+              >
+                <option value="">
+                  {lang === 'ar' ? '— اختر من سكان العمارة —' : '— Choisir parmi les résidents —'}
+                </option>
+                {occupiedMemberApts.map((apt) => (
+                  <option key={apt.id} value={apt.id}>
+                    {formatAptOptionLabel(apt)}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -680,11 +1027,10 @@ export const SettingsPage: React.FC = () => {
                 return (
                   <div
                     key={b.id}
-                    className={`p-4 rounded-xl border flex flex-col justify-between gap-3 text-xs ${
-                      isActive
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'
-                        : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700'
-                    }`}
+                    className={`p-4 rounded-xl border flex flex-col justify-between gap-3 text-xs ${isActive
+                      ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-700'
+                      : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700'
+                      }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">

@@ -536,7 +536,7 @@ const server = http.createServer(async (req, res) => {
         if (actor.role !== 'president') return sendJson(res, 403, { error: 'Réservé au Président.' });
         const body = await readJsonBody(req);
         const updated = updateBuildingInfo(buildingId, body.building, actor);
-        return sendJson(res, 200, { ok: true, building: updated });
+        return sendJson(res, 200, { ok: true, ...updated });
       }
 
       // Apartments
@@ -544,7 +544,7 @@ const server = http.createServer(async (req, res) => {
         if (!canFinance(actor.role)) return sendJson(res, 403, { error: 'Accès refusé.' });
         const body = await readJsonBody(req);
         const updated = updateApartment(buildingId, body.apartment, actor);
-        return sendJson(res, 200, { ok: true, apartment: updated });
+        return sendJson(res, 200, { ok: true, ...updated });
       }
 
       // Payments (Atomic: Payment + Treasury Transaction + Audit Log)

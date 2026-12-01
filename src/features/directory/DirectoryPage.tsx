@@ -20,6 +20,7 @@ import { Vendor } from '../../types';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../stores/AppStore';
 import { canManageGovernance } from '../../utils/permissions';
+import { cleanSyncPhone } from '../../utils/committeeSync';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useConfirm } from '../../components/ui/ConfirmDialog';
 
@@ -193,18 +194,121 @@ export const DirectoryPage: React.FC = () => {
               {t('gestImmoAgencyCard')}
             </span>
             <span className="text-base font-bold font-mono text-emerald-700 dark:text-emerald-200 block truncate" dir="ltr">
-              {data.building.syndicPhone}
+              {cleanSyncPhone(data.building.syndicPhone) || '—'}
             </span>
             <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
               {data.building.buildingNumber} · {data.building.syndicPresident}
             </p>
           </div>
-          <a
-            href={`tel:${data.building.syndicPhone}`}
-            className="p-2.5 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs shrink-0"
-          >
-            <Phone className="w-4 h-4" />
-          </a>
+          {cleanSyncPhone(data.building.syndicPhone) && (
+            <a
+              href={`tel:${cleanSyncPhone(data.building.syndicPhone)}`}
+              className="p-2.5 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs shrink-0"
+            >
+              <Phone className="w-4 h-4" />
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Synchronized Bureau Syndic Members Strip */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
+            {lang === 'ar'
+              ? `أعضاء مكتب السانديك — ${data.building.buildingNumber}`
+              : `Membres du Bureau Syndic — ${data.building.buildingNumber}`}
+          </h3>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            {lang === 'ar' ? 'متزامن مع قائمة السكان' : 'Synchronisé avec les résidents du bâtiment'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          {[
+            {
+              key: 'pres',
+              roleLabel: lang === 'ar' ? 'رئيس مكتب السانديك' : 'Président du Syndic',
+              name: data.building.syndicPresident,
+              phone: cleanSyncPhone(data.building.syndicPhone),
+              aptNumber: data.apartments.find(
+                (a) => a.id === data.building.committee?.presidentApartmentId
+              )?.number,
+              highlight: true,
+            },
+            {
+              key: 'treas',
+              roleLabel: lang === 'ar' ? 'أمين المال' : 'Trésorier',
+              name: data.building.committee?.treasurer || (lang === 'ar' ? 'غير معين' : 'Non désigné'),
+              phone: cleanSyncPhone(data.building.committee?.treasurerPhone),
+              aptNumber: data.apartments.find(
+                (a) => a.id === data.building.committee?.treasurerApartmentId
+              )?.number,
+              highlight: false,
+            },
+            {
+              key: 'tech',
+              roleLabel: lang === 'ar' ? 'المسؤول التقني' : 'Responsable Technique',
+              name:
+                data.building.committee?.technicalLead || (lang === 'ar' ? 'غير معين' : 'Non désigné'),
+              phone: cleanSyncPhone(data.building.committee?.technicalLeadPhone),
+              aptNumber: data.apartments.find(
+                (a) => a.id === data.building.committee?.technicalLeadApartmentId
+              )?.number,
+              highlight: false,
+            },
+          ].map((member) => (
+            <div
+              key={member.key}
+              className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
+                member.highlight
+                  ? 'bg-emerald-50/60 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/60'
+                  : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400">
+                    {member.roleLabel}
+                  </span>
+                  {member.aptNumber && (
+                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                      {member.aptNumber}
+                    </span>
+                  )}
+                </div>
+                <span className="font-bold text-sm text-slate-900 dark:text-white block truncate mt-0.5">
+                  {member.name}
+                </span>
+                <span dir="ltr" className="font-mono text-slate-600 dark:text-slate-300">
+                  {member.phone || (lang === 'ar' ? 'الهاتف غير مسجل' : 'Tél. non renseigné')}
+                </span>
+              </div>
+              {member.phone && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={`tel:${member.phone}`}
+                    className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                    title={lang === 'ar' ? 'اتصال' : 'Appeler'}
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPhone(member.key, member.phone)}
+                    className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                    title={lang === 'ar' ? 'نسخ' : 'Copier'}
+                  >
+                    {copiedId === member.key ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 

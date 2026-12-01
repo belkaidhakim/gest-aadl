@@ -1,12 +1,20 @@
 import { AppData } from '../types';
 import { initialAppData } from '../data/mockData';
 import { generateDefaultPinForApt } from './helpers';
+import { reconcileCommitteeState } from './committeeSync';
 
 const STORAGE_KEY = 'gest_aadl_app_state_v6';
 
 export function normalizeAppData(parsed: Partial<AppData> | null | undefined): AppData {
-  if (!parsed) return initialAppData;
-  const building = {
+  if (!parsed) {
+    const syncedInit = reconcileCommitteeState(initialAppData.building, initialAppData.apartments);
+    return {
+      ...initialAppData,
+      building: syncedInit.building,
+      apartments: syncedInit.apartments,
+    };
+  }
+  const rawBuilding = {
     ...initialAppData.building,
     ...(parsed.building || {}),
     id: parsed.building?.id || initialAppData.building.id || 'bldg-e36',
@@ -21,15 +29,19 @@ export function normalizeAppData(parsed: Partial<AppData> | null | undefined): A
     },
   };
 
+  const rawApartments = (Array.isArray(parsed.apartments) && parsed.apartments.length > 0
+    ? parsed.apartments
+    : initialAppData.apartments
+  ).map((apt, idx) => ({
+    ...apt,
+    residentPin: apt.residentPin || generateDefaultPinForApt(apt.id, idx),
+  }));
+
+  const reconciled = reconcileCommitteeState(rawBuilding, rawApartments);
+
   return {
-    building,
-    apartments: (Array.isArray(parsed.apartments) && parsed.apartments.length > 0
-      ? parsed.apartments
-      : initialAppData.apartments
-    ).map((apt, idx) => ({
-      ...apt,
-      residentPin: apt.residentPin || generateDefaultPinForApt(apt.id, idx),
-    })),
+    building: reconciled.building,
+    apartments: reconciled.apartments,
     payments: Array.isArray(parsed.payments) ? parsed.payments : initialAppData.payments,
     incidents: Array.isArray(parsed.incidents) ? parsed.incidents : initialAppData.incidents,
     transactions: Array.isArray(parsed.transactions) ? parsed.transactions : initialAppData.transactions,

@@ -17,19 +17,22 @@ export const INITIAL_BUILDING_DATA = {
     "doorCode": "3609E",
     "standardMonthlyFeeDZD": 5000,
     "feeFrequency": "annuel",
-    "syndicPresident": "M. MELLIKECHE FERHAT",
-    "syndicPhone": "",
+    "syndicPresident": "MELLIKECHE FERHAT",
+    "syndicPhone": "0661 60 19 87",
     "syndicEmail": "mellikeche.ferhat@gmail.com",
     "gestImmoAgency": "Direction GEST-IMMO Wilaya de Bouira",
     "quoteThresholdDZD": 20000,
     "reserveTargetDZD": 150000,
     "committee": {
-      "president": "M. MELLIKECHE FERHAT",
-      "presidentPhone": "",
-      "treasurer": "",
+      "president": "MELLIKECHE FERHAT",
+      "presidentPhone": "0661 60 19 87",
+      "presidentApartmentId": "apt-15",
+      "treasurer": "HAMOUDI NOURDINE",
       "treasurerPhone": "0782 33 77 84",
-      "technicalLead": "",
-      "technicalLeadPhone": "0554 13 60 42"
+      "treasurerApartmentId": "apt-11",
+      "technicalLead": "BELKACEMI OMAR",
+      "technicalLeadPhone": "0554 13 60 42",
+      "technicalLeadApartmentId": "apt-13"
     }
   },
   "apartments": [

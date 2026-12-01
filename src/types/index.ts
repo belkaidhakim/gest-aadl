@@ -85,6 +85,7 @@ export interface Resident {
   email?: string;
   aadlFolderNumber?: string; // ex: 10-042891
   isSyndicMember?: boolean;
+  syndicRole?: BureauRole;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
   badgesCount?: number;
@@ -263,10 +264,13 @@ export interface Vendor {
 export interface SyndicCommittee {
   president: string;
   presidentPhone: string;
+  presidentApartmentId?: string;
   treasurer: string;
   treasurerPhone?: string;
+  treasurerApartmentId?: string;
   technicalLead: string;
   technicalLeadPhone?: string;
+  technicalLeadApartmentId?: string;
 }
 
 export interface BuildingInfo {

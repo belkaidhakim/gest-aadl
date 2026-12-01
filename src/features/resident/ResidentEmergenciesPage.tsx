@@ -208,87 +208,108 @@ export const ResidentEmergenciesPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          {/* Président */}
-          <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300 block">
-                {lang === 'ar' ? 'رئيس مكتب السانديك' : 'Président du Syndic'}
-              </span>
-              <span className="font-bold text-sm text-slate-900 dark:text-white block truncate mt-0.5">
-                {data.building.syndicPresident}
-              </span>
-              <span dir="ltr" className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                {data.building.syndicPhone}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1.5 shrink-0">
-              <a
-                href={`tel:${data.building.syndicPhone}`}
-                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
-                title={lang === 'ar' ? 'اتصال' : 'Appeler'}
-              >
-                <Phone className="w-4 h-4" />
-              </a>
-              <button
-                type="button"
-                onClick={() => handleCopy('syndic', data.building.syndicPhone)}
-                className="p-2 rounded-xl bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer"
-                title={lang === 'ar' ? 'نسخ' : 'Copier'}
-              >
-                {copiedKey === 'syndic' ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Trésorier */}
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                {lang === 'ar' ? 'أمين المال' : 'Trésorier'}
-              </span>
-              <span className="font-bold text-sm text-slate-900 dark:text-white block truncate mt-0.5">
-                {data.building.committee?.treasurer || (lang === 'ar' ? 'لجنة المال' : 'Bureau Finances')}
-              </span>
-              {data.building.committee?.treasurerPhone && (
-                <span dir="ltr" className="font-mono text-slate-600 dark:text-slate-300">
-                  {data.building.committee.treasurerPhone}
+          {[
+            {
+              key: 'syndic',
+              roleLabel: lang === 'ar' ? 'رئيس مكتب السانديك' : 'Président du Syndic',
+              name: data.building.syndicPresident,
+              phone: (data.building.syndicPhone || '').trim(),
+              aptNum: data.apartments.find(
+                (a) => a.id === data.building.committee?.presidentApartmentId
+              )?.number,
+              primary: true,
+            },
+            {
+              key: 'treasurer',
+              roleLabel: lang === 'ar' ? 'أمين المال' : 'Trésorier',
+              name:
+                data.building.committee?.treasurer ||
+                (lang === 'ar' ? 'لجنة المال' : 'Bureau Finances'),
+              phone: (data.building.committee?.treasurerPhone || '').trim(),
+              aptNum: data.apartments.find(
+                (a) => a.id === data.building.committee?.treasurerApartmentId
+              )?.number,
+              primary: false,
+            },
+            {
+              key: 'technical',
+              roleLabel: lang === 'ar' ? 'المسؤول التقني' : 'Responsable Technique',
+              name:
+                data.building.committee?.technicalLead ||
+                (lang === 'ar' ? 'خلية الصيانة' : 'Cellule Technique'),
+              phone: (data.building.committee?.technicalLeadPhone || '').trim(),
+              aptNum: data.apartments.find(
+                (a) => a.id === data.building.committee?.technicalLeadApartmentId
+              )?.number,
+              primary: false,
+            },
+          ].map((member) => (
+            <div
+              key={member.key}
+              className={`p-4 rounded-xl border flex items-center justify-between gap-3 ${
+                member.primary
+                  ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-800/50'
+                  : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200/80 dark:border-slate-800'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-[10px] font-bold uppercase ${
+                      member.primary
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {member.roleLabel}
+                  </span>
+                  {member.aptNum && (
+                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                      {member.aptNum}
+                    </span>
+                  )}
+                </div>
+                <span className="font-bold text-sm text-slate-900 dark:text-white block truncate mt-0.5">
+                  {member.name}
                 </span>
+                {member.phone && member.phone !== '-' && (
+                  <span
+                    dir="ltr"
+                    className={`font-mono ${
+                      member.primary
+                        ? 'font-semibold text-emerald-700 dark:text-emerald-400'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {member.phone}
+                  </span>
+                )}
+              </div>
+              {member.phone && member.phone !== '-' && (
+                <div className="flex flex-col gap-1.5 shrink-0">
+                  <a
+                    href={`tel:${member.phone}`}
+                    className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                    title={lang === 'ar' ? 'اتصال' : 'Appeler'}
+                  >
+                    <Phone className="w-4 h-4" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(member.key, member.phone)}
+                    className="p-2 rounded-xl bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 cursor-pointer"
+                    title={lang === 'ar' ? 'نسخ' : 'Copier'}
+                  >
+                    {copiedKey === member.key ? (
+                      <Check className="w-4 h-4 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               )}
             </div>
-            {data.building.committee?.treasurerPhone && (
-              <a
-                href={`tel:${data.building.committee.treasurerPhone}`}
-                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs shrink-0"
-              >
-                <Phone className="w-4 h-4" />
-              </a>
-            )}
-          </div>
-
-          {/* Technique */}
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                {lang === 'ar' ? 'المسؤول التقني' : 'Responsable Technique'}
-              </span>
-              <span className="font-bold text-sm text-slate-900 dark:text-white block truncate mt-0.5">
-                {data.building.committee?.technicalLead || (lang === 'ar' ? 'خلية الصيانة' : 'Cellule Technique')}
-              </span>
-              {data.building.committee?.technicalLeadPhone && (
-                <span dir="ltr" className="font-mono text-slate-600 dark:text-slate-300">
-                  {data.building.committee.technicalLeadPhone}
-                </span>
-              )}
-            </div>
-            {data.building.committee?.technicalLeadPhone && (
-              <a
-                href={`tel:${data.building.committee.technicalLeadPhone}`}
-                className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs shrink-0"
-              >
-                <Phone className="w-4 h-4" />
-              </a>
-            )}
-          </div>
+          ))}
         </div>
       </div>
 

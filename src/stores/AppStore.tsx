@@ -28,6 +28,10 @@ import { loadAppData, normalizeAppData, resetAppDataToDefaults, saveAppData } fr
 import { computeNextDueDate } from '../utils/helpers';
 import { isBureauRole } from '../utils/permissions';
 import {
+  applyApartmentUpdateToCommittee,
+  applyCommitteeUpdateToApartments,
+} from '../utils/committeeSync';
+import {
   addIncidentQuoteRemote,
   addIncidentRemote,
   addMinutesRemote,
@@ -2047,17 +2051,35 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const updateApartment = useCallback(
     async (apt: Apartment) => {
+      const localSynced = applyApartmentUpdateToCommittee(apt, data.building, data.apartments);
+      let nextBuilding = localSynced.building;
+      let nextApartments = localSynced.apartments;
+
       if (serverConnected) {
-        const res = await updateApartmentRemote(activeBuildingId, apt);
+        const res = await updateApartmentRemote(activeBuildingId, localSynced.apartment);
         if (!res.ok) {
           toast.error(res.error || 'Erreur');
           return;
         }
+        if (res.data?.building) nextBuilding = res.data.building;
+        if (res.data?.apartments) nextApartments = res.data.apartments;
       }
       persistLocal(
-        { ...data, apartments: data.apartments.map((a) => (a.id === apt.id ? apt : a)) },
+        { ...data, building: nextBuilding, apartments: nextApartments },
         activeBuildingId
       );
+      setUser((prev) => {
+        if (prev.username === 'president' && nextBuilding.syndicPresident) {
+          return { ...prev, fullName: nextBuilding.syndicPresident };
+        }
+        if (prev.username === 'tresorier' && nextBuilding.committee?.treasurer) {
+          return { ...prev, fullName: nextBuilding.committee.treasurer };
+        }
+        if (prev.username === 'technique' && nextBuilding.committee?.technicalLead) {
+          return { ...prev, fullName: nextBuilding.committee.technicalLead };
+        }
+        return prev;
+      });
       logLocal('UPDATE_APARTMENT', 'apartment', `Fiche ${apt.number} (${apt.resident.name}) modifiée`);
       toast.success(`${apt.number} mis à jour`);
     },
@@ -2066,17 +2088,40 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const updateBuilding = useCallback(
     async (building: BuildingInfo) => {
-      const nextBuilding = { ...building, id: activeBuildingId };
+      const localSynced = applyCommitteeUpdateToApartments(
+        { ...building, id: activeBuildingId },
+        data.apartments
+      );
+      let nextBuilding = localSynced.building;
+      let nextApartments = localSynced.apartments;
+
       if (serverConnected) {
-        const res = await updateBuildingRemote(activeBuildingId, nextBuilding);
+        const res = await updateBuildingRemote(activeBuildingId, localSynced.building);
         if (!res.ok) {
           toast.error(res.error || 'Erreur');
           return;
         }
+        if (res.data?.building) nextBuilding = res.data.building;
+        if (res.data?.apartments) nextApartments = res.data.apartments;
       }
-      persistLocal({ ...data, building: nextBuilding }, activeBuildingId);
+      persistLocal(
+        { ...data, building: nextBuilding, apartments: nextApartments },
+        activeBuildingId
+      );
+      setUser((prev) => {
+        if (prev.username === 'president' && nextBuilding.syndicPresident) {
+          return { ...prev, fullName: nextBuilding.syndicPresident };
+        }
+        if (prev.username === 'tresorier' && nextBuilding.committee?.treasurer) {
+          return { ...prev, fullName: nextBuilding.committee.treasurer };
+        }
+        if (prev.username === 'technique' && nextBuilding.committee?.technicalLead) {
+          return { ...prev, fullName: nextBuilding.committee.technicalLead };
+        }
+        return prev;
+      });
       logLocal('UPDATE_BUILDING', 'building', `Mise à jour paramètres ${nextBuilding.buildingNumber}`);
-      toast.success('Paramètres enregistrés');
+      toast.success('Paramètres & membres du Bureau synchronisés');
     },
     [data, serverConnected, activeBuildingId, persistLocal, logLocal, toast]
   );

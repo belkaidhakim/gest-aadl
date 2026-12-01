@@ -298,16 +298,22 @@ export async function replaceRemoteState(buildingId: string, data: AppData) {
 
 // Granular domain API calls
 export const updateBuildingRemote = (buildingId: string, building: BuildingInfo) =>
-  apiRequest(`/api/building?buildingId=${encodeURIComponent(buildingId)}`, {
-    method: 'PUT',
-    body: JSON.stringify({ building }),
-  });
+  apiRequest<{ building?: BuildingInfo; apartments?: Apartment[] }>(
+    `/api/building?buildingId=${encodeURIComponent(buildingId)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ building }),
+    }
+  );
 
 export const updateApartmentRemote = (buildingId: string, apartment: Apartment) =>
-  apiRequest(`/api/apartments/${encodeURIComponent(apartment.id)}?buildingId=${encodeURIComponent(buildingId)}`, {
-    method: 'PUT',
-    body: JSON.stringify({ apartment }),
-  });
+  apiRequest<{ apartment?: Apartment; building?: BuildingInfo; apartments?: Apartment[] }>(
+    `/api/apartments/${encodeURIComponent(apartment.id)}?buildingId=${encodeURIComponent(buildingId)}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ apartment }),
+    }
+  );
 
 export const recordPaymentRemote = (buildingId: string, payment: PaymentRecord) =>
   apiRequest(`/api/payments?buildingId=${encodeURIComponent(buildingId)}`, {

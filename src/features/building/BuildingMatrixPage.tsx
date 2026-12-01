@@ -69,6 +69,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     badgesCount: number;
     keysNotes: string;
     residentPin: string;
+    syndicRoleSelection: 'none' | 'president' | 'treasurer' | 'technical' | 'member';
   }>({
     name: '',
     birthDate: '',
@@ -82,6 +83,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     badgesCount: 2,
     keysNotes: '',
     residentPin: '',
+    syndicRoleSelection: 'none',
   });
 
   const availablePeriods = getAvailableFeePeriods(
@@ -140,7 +142,22 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     return generateDefaultPinForApt(apt.id, idx);
   };
 
+  const getSyndicBadgeLabel = (apt: Apartment) => {
+    const r = apt.resident.syndicRole;
+    if (r === 'president') return lang === 'ar' ? 'الرئيس' : 'Président';
+    if (r === 'treasurer') return lang === 'ar' ? 'أمين المال' : 'Trésorier';
+    if (r === 'technical') return lang === 'ar' ? 'المسؤول التقني' : 'Resp. Tech.';
+    if (apt.resident.isSyndicMember) return t('syndic');
+    return null;
+  };
+
   const handleOpenAptDetails = (apt: Apartment) => {
+    const roleSel: 'none' | 'president' | 'treasurer' | 'technical' | 'member' =
+      apt.resident.syndicRole
+        ? apt.resident.syndicRole
+        : apt.resident.isSyndicMember
+        ? 'member'
+        : 'none';
     setSelectedApt(apt);
     setEditForm({
       name: apt.resident.name,
@@ -155,6 +172,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
       badgesCount: apt.resident.badgesCount ?? 2,
       keysNotes: apt.resident.keysNotes || '',
       residentPin: getAptPin(apt),
+      syndicRoleSelection: roleSel,
     });
     setIsEditingResident(false);
   };
@@ -163,6 +181,14 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     e.preventDefault();
     if (!selectedApt) return;
     const cleanPin = editForm.residentPin.replace(/\D/g, '').slice(0, 4);
+    const pickedBureauRole =
+      editForm.syndicRoleSelection === 'president' ||
+      editForm.syndicRoleSelection === 'treasurer' ||
+      editForm.syndicRoleSelection === 'technical'
+        ? editForm.syndicRoleSelection
+        : undefined;
+    const isSyndicMemberNext = editForm.syndicRoleSelection !== 'none';
+
     const updated: Apartment = {
       ...selectedApt,
       occupancy: editForm.occupancy,
@@ -173,6 +199,8 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
         birthDate: editForm.birthDate.trim() || undefined,
         phone: editForm.phone,
         aadlFolderNumber: editForm.folder,
+        isSyndicMember: isSyndicMemberNext,
+        syndicRole: pickedBureauRole,
         emergencyContactName: editForm.emergencyName.trim() || undefined,
         emergencyContactPhone: editForm.emergencyPhone.trim() || undefined,
         badgesCount: Number(editForm.badgesCount) || 0,
@@ -465,9 +493,9 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
                         <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                           {apt.resident.name}
                         </p>
-                        {apt.resident.isSyndicMember && (
+                        {getSyndicBadgeLabel(apt) && (
                           <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            {t('syndic')}
+                            {getSyndicBadgeLabel(apt)}
                           </span>
                         )}
                       </div>
@@ -578,7 +606,14 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
                     <span className="text-slate-400 block">{t('owner')}</span>
-                    <strong className="text-slate-900 dark:text-white text-sm">{selectedApt.resident.name}</strong>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <strong className="text-slate-900 dark:text-white text-sm">{selectedApt.resident.name}</strong>
+                      {getSyndicBadgeLabel(selectedApt) && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                          {getSyndicBadgeLabel(selectedApt)}
+                        </span>
+                      )}
+                    </div>
                     {selectedApt.resident.birthDate && (
                       <span className="text-slate-500 block mt-0.5 font-mono text-[11px]">{selectedApt.resident.birthDate}</span>
                     )}
@@ -695,6 +730,42 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
                   <div>
                     <label className="block text-slate-600 dark:text-slate-300 mb-1">{t('emergencyPhoneLabel')}</label>
                     <input type="text" value={editForm.emergencyPhone} onChange={(e) => setEditForm({ ...editForm, emergencyPhone: e.target.value })} className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-slate-700 dark:text-slate-200 font-semibold mb-1">
+                      {lang === 'ar' ? 'الصفة في مكتب السانديك' : 'Fonction au Bureau Syndic (synchronisé avec Paramètres)'}
+                    </label>
+                    <select
+                      value={editForm.syndicRoleSelection}
+                      onChange={(e) =>
+                        setEditForm({
+                          ...editForm,
+                          syndicRoleSelection: e.target.value as
+                            | 'none'
+                            | 'president'
+                            | 'treasurer'
+                            | 'technical'
+                            | 'member',
+                        })
+                      }
+                      className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-medium"
+                    >
+                      <option value="none">
+                        {lang === 'ar' ? 'ساكن / مالك مشترك (بدون صفة)' : 'Aucun — Copropriétaire / Résident'}
+                      </option>
+                      <option value="president">
+                        {lang === 'ar' ? 'رئيس مكتب السانديك' : 'Président du Bureau Syndic'}
+                      </option>
+                      <option value="treasurer">
+                        {lang === 'ar' ? 'أمين المال (Trésorier)' : 'Trésorier du Syndic'}
+                      </option>
+                      <option value="technical">
+                        {lang === 'ar' ? 'المسؤول التقني والصيانة' : 'Responsable Technique'}
+                      </option>
+                      <option value="member">
+                        {lang === 'ar' ? 'عضو لجنة العمارة' : 'Membre du Comité Syndic'}
+                      </option>
+                    </select>
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-emerald-700 dark:text-emerald-300 font-semibold mb-1">

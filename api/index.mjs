@@ -605,17 +605,388 @@ async function getDefaultBuildingId(sql) {
   return rows[0]?.id || 'bldg-e36';
 }
 
+function cleanSyncPhoneServer(phone) {
+  const raw = String(phone || '').trim();
+  if (!raw || raw === '-' || raw.includes('•')) return '';
+  return raw;
+}
+
+function normalizePhoneDigitsServer(phone) {
+  const clean = cleanSyncPhoneServer(phone);
+  if (!clean) return '';
+  const digits = clean.replace(/\D/g, '');
+  return digits.length >= 8 ? digits : '';
+}
+
+function normalizeMemberNameServer(name) {
+  return String(name || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/^\s*(m\.|mr\.?|mme\.?|mlle\.?|dr\.?|pr\.?)\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+function getAptContactPhoneServer(apt) {
+  if (!apt) return '';
+  const ownerPhone = cleanSyncPhoneServer(apt.resident?.phone);
+  if (ownerPhone) return ownerPhone;
+  return cleanSyncPhoneServer(apt.tenant?.phone);
+}
+
+function reconcileCommitteeStateServer(building, apartments) {
+  const apts = Array.isArray(apartments) ? apartments : [];
+  const rawC = building?.committee || {};
+  const usedIds = new Set();
+
+  const resolveApt = (role, explicitId, currentName, currentPhone, noteRe) => {
+    if (explicitId === 'none' || explicitId === 'manual') return null;
+    if (explicitId) {
+      const byId = apts.find((a) => a.id === explicitId);
+      if (byId) {
+        usedIds.add(byId.id);
+        return byId;
+      }
+    }
+    const byRole = apts.find((a) => !usedIds.has(a.id) && a.resident?.syndicRole === role);
+    if (byRole) {
+      usedIds.add(byRole.id);
+      return byRole;
+    }
+    const normName = normalizeMemberNameServer(currentName);
+    if (normName) {
+      const byName = apts.find(
+        (a) => !usedIds.has(a.id) && normalizeMemberNameServer(a.resident?.name) === normName
+      );
+      if (byName) {
+        usedIds.add(byName.id);
+        return byName;
+      }
+    }
+    const normPhone = normalizePhoneDigitsServer(currentPhone);
+    if (normPhone) {
+      const byPhone = apts.find(
+        (a) => !usedIds.has(a.id) && normalizePhoneDigitsServer(getAptContactPhoneServer(a)) === normPhone
+      );
+      if (byPhone) {
+        usedIds.add(byPhone.id);
+        return byPhone;
+      }
+    }
+    const byNotes = apts.find(
+      (a) => !usedIds.has(a.id) && Boolean(a.resident?.isSyndicMember) && noteRe.test(String(a.notes || ''))
+    );
+    if (byNotes) {
+      usedIds.add(byNotes.id);
+      return byNotes;
+    }
+    return null;
+  };
+
+  const presCurrentName = rawC.president || building?.syndicPresident || '';
+  const presCurrentPhone = rawC.presidentPhone || building?.syndicPhone || '';
+
+  const presApt = resolveApt(
+    'president',
+    rawC.presidentApartmentId,
+    presCurrentName,
+    presCurrentPhone,
+    /pr[eé]sident|responsable\s+du\s+b[aâ]timent/i
+  );
+  const treasApt = resolveApt(
+    'treasurer',
+    rawC.treasurerApartmentId,
+    rawC.treasurer,
+    rawC.treasurerPhone,
+    /tr[eé]sorier|finance/i
+  );
+  const techApt = resolveApt(
+    'technical',
+    rawC.technicalLeadApartmentId,
+    rawC.technicalLead,
+    rawC.technicalLeadPhone,
+    /technique|maintenance/i
+  );
+
+  const nextPres = String(presApt?.resident?.name || presCurrentName || '').trim();
+  const nextPresPhone = getAptContactPhoneServer(presApt) || cleanSyncPhoneServer(presCurrentPhone);
+  const nextTreas = String(treasApt?.resident?.name || rawC.treasurer || '').trim();
+  const nextTreasPhone = getAptContactPhoneServer(treasApt) || cleanSyncPhoneServer(rawC.treasurerPhone);
+  const nextTech = String(techApt?.resident?.name || rawC.technicalLead || '').trim();
+  const nextTechPhone = getAptContactPhoneServer(techApt) || cleanSyncPhoneServer(rawC.technicalLeadPhone);
+
+  const nextCommittee = {
+    president: nextPres,
+    presidentPhone: nextPresPhone,
+    presidentApartmentId: presApt ? presApt.id : rawC.presidentApartmentId,
+    treasurer: nextTreas,
+    treasurerPhone: nextTreasPhone,
+    treasurerApartmentId: treasApt ? treasApt.id : rawC.treasurerApartmentId,
+    technicalLead: nextTech,
+    technicalLeadPhone: nextTechPhone,
+    technicalLeadApartmentId: techApt ? techApt.id : rawC.technicalLeadApartmentId,
+  };
+
+  const nextBuilding = {
+    ...building,
+    syndicPresident: nextPres,
+    syndicPhone: nextPresPhone,
+    committee: nextCommittee,
+  };
+
+  const nextApartments = apts.map((apt) => {
+    const matchedRole =
+      presApt?.id === apt.id
+        ? 'president'
+        : treasApt?.id === apt.id
+        ? 'treasurer'
+        : techApt?.id === apt.id
+        ? 'technical'
+        : undefined;
+    if (!matchedRole) return apt;
+    const rolePhone =
+      matchedRole === 'president'
+        ? nextPresPhone
+        : matchedRole === 'treasurer'
+        ? nextTreasPhone
+        : nextTechPhone;
+    return {
+      ...apt,
+      resident: {
+        ...apt.resident,
+        isSyndicMember: true,
+        syndicRole: matchedRole,
+        ...(!cleanSyncPhoneServer(apt.resident?.phone) && rolePhone ? { phone: rolePhone } : {}),
+      },
+    };
+  });
+
+  return { building: nextBuilding, apartments: nextApartments };
+}
+
+function applyCommitteeUpdateServer(nextBuildingInput, apartments) {
+  const apts = Array.isArray(apartments) ? apartments : [];
+  const rawC = nextBuildingInput.committee || {};
+  const findApt = (aptId) =>
+    aptId && aptId !== 'none' && aptId !== 'manual'
+      ? apts.find((a) => a.id === aptId) || null
+      : null;
+
+  const presApt = findApt(rawC.presidentApartmentId);
+  const treasApt = findApt(rawC.treasurerApartmentId);
+  const techApt = findApt(rawC.technicalLeadApartmentId);
+
+  const presName = String(
+    nextBuildingInput.syndicPresident || rawC.president || presApt?.resident?.name || ''
+  ).trim();
+  const presPhone =
+    cleanSyncPhoneServer(nextBuildingInput.syndicPhone || rawC.presidentPhone) ||
+    getAptContactPhoneServer(presApt);
+
+  const treasName =
+    rawC.treasurerApartmentId === 'none'
+      ? ''
+      : String(rawC.treasurer || treasApt?.resident?.name || '').trim();
+  const treasPhone =
+    rawC.treasurerApartmentId === 'none'
+      ? ''
+      : cleanSyncPhoneServer(rawC.treasurerPhone) || getAptContactPhoneServer(treasApt);
+
+  const techName =
+    rawC.technicalLeadApartmentId === 'none'
+      ? ''
+      : String(rawC.technicalLead || techApt?.resident?.name || '').trim();
+  const techPhone =
+    rawC.technicalLeadApartmentId === 'none'
+      ? ''
+      : cleanSyncPhoneServer(rawC.technicalLeadPhone) || getAptContactPhoneServer(techApt);
+
+  const syncedCommittee = {
+    president: presName,
+    presidentPhone: presPhone,
+    presidentApartmentId: presApt ? presApt.id : rawC.presidentApartmentId || 'manual',
+    treasurer: treasName,
+    treasurerPhone: treasPhone,
+    treasurerApartmentId: treasApt
+      ? treasApt.id
+      : rawC.treasurerApartmentId || (treasName ? 'manual' : 'none'),
+    technicalLead: techName,
+    technicalLeadPhone: techPhone,
+    technicalLeadApartmentId: techApt
+      ? techApt.id
+      : rawC.technicalLeadApartmentId || (techName ? 'manual' : 'none'),
+  };
+
+  const syncedBuilding = {
+    ...nextBuildingInput,
+    syndicPresident: presName,
+    syndicPhone: presPhone,
+    committee: syncedCommittee,
+  };
+
+  const syncedApartments = apts.map((apt) => {
+    if (presApt && apt.id === presApt.id) {
+      return {
+        ...apt,
+        resident: {
+          ...apt.resident,
+          name: presName || apt.resident.name,
+          phone: presPhone || apt.resident.phone,
+          isSyndicMember: true,
+          syndicRole: 'president',
+        },
+      };
+    }
+    if (treasApt && apt.id === treasApt.id) {
+      return {
+        ...apt,
+        resident: {
+          ...apt.resident,
+          name: treasName || apt.resident.name,
+          phone: treasPhone || apt.resident.phone,
+          isSyndicMember: true,
+          syndicRole: 'treasurer',
+        },
+      };
+    }
+    if (techApt && apt.id === techApt.id) {
+      return {
+        ...apt,
+        resident: {
+          ...apt.resident,
+          name: techName || apt.resident.name,
+          phone: techPhone || apt.resident.phone,
+          isSyndicMember: true,
+          syndicRole: 'technical',
+        },
+      };
+    }
+    if (apt.resident?.syndicRole) {
+      const nextRes = { ...apt.resident, isSyndicMember: false };
+      delete nextRes.syndicRole;
+      return { ...apt, resident: nextRes };
+    }
+    return apt;
+  });
+
+  return { building: syncedBuilding, apartments: syncedApartments };
+}
+
+function applyApartmentUpdateServer(updatedAptInput, building, apartments) {
+  const reconciled = reconcileCommitteeStateServer(building, apartments);
+  const currentCommittee = { ...(reconciled.building.committee || {}) };
+
+  const wasPresident = currentCommittee.presidentApartmentId === updatedAptInput.id;
+  const wasTreasurer = currentCommittee.treasurerApartmentId === updatedAptInput.id;
+  const wasTech = currentCommittee.technicalLeadApartmentId === updatedAptInput.id;
+  const previousRole = wasPresident
+    ? 'president'
+    : wasTreasurer
+    ? 'treasurer'
+    : wasTech
+    ? 'technical'
+    : undefined;
+
+  const explicitlyRemoved = updatedAptInput.resident?.isSyndicMember === false;
+  const desiredRole = explicitlyRemoved
+    ? undefined
+    : updatedAptInput.resident?.syndicRole ?? previousRole;
+  const aptName = String(updatedAptInput.resident?.name || '').trim();
+  const aptPhone = getAptContactPhoneServer(updatedAptInput);
+
+  if (wasPresident && desiredRole !== 'president') {
+    currentCommittee.presidentApartmentId = 'none';
+    currentCommittee.president = '';
+    currentCommittee.presidentPhone = '';
+  }
+  if (wasTreasurer && desiredRole !== 'treasurer') {
+    currentCommittee.treasurerApartmentId = 'none';
+    currentCommittee.treasurer = '';
+    currentCommittee.treasurerPhone = '';
+  }
+  if (wasTech && desiredRole !== 'technical') {
+    currentCommittee.technicalLeadApartmentId = 'none';
+    currentCommittee.technicalLead = '';
+    currentCommittee.technicalLeadPhone = '';
+  }
+
+  if (desiredRole === 'president') {
+    currentCommittee.presidentApartmentId = updatedAptInput.id;
+    currentCommittee.president = aptName;
+    currentCommittee.presidentPhone = aptPhone;
+  } else if (desiredRole === 'treasurer') {
+    currentCommittee.treasurerApartmentId = updatedAptInput.id;
+    currentCommittee.treasurer = aptName;
+    currentCommittee.treasurerPhone = aptPhone;
+  } else if (desiredRole === 'technical') {
+    currentCommittee.technicalLeadApartmentId = updatedAptInput.id;
+    currentCommittee.technicalLead = aptName;
+    currentCommittee.technicalLeadPhone = aptPhone;
+  }
+
+  const nextResident = {
+    ...updatedAptInput.resident,
+    isSyndicMember: desiredRole ? true : Boolean(updatedAptInput.resident?.isSyndicMember),
+  };
+  if (desiredRole) nextResident.syndicRole = desiredRole;
+  else delete nextResident.syndicRole;
+
+  const finalUpdatedApt = { ...updatedAptInput, resident: nextResident };
+  const exists = reconciled.apartments.some((a) => a.id === finalUpdatedApt.id);
+  const baseApts = exists
+    ? reconciled.apartments.map((a) => (a.id === finalUpdatedApt.id ? finalUpdatedApt : a))
+    : [...reconciled.apartments, finalUpdatedApt];
+
+  const cleanedApts = baseApts.map((a) => {
+    if (a.id !== finalUpdatedApt.id && desiredRole && a.resident?.syndicRole === desiredRole) {
+      const r = { ...a.resident, isSyndicMember: false };
+      delete r.syndicRole;
+      return { ...a, resident: r };
+    }
+    return a;
+  });
+
+  const syncedBuilding = {
+    ...reconciled.building,
+    syndicPresident: currentCommittee.president || reconciled.building.syndicPresident,
+    syndicPhone: currentCommittee.presidentApartmentId === 'none' ? '' : currentCommittee.presidentPhone,
+    committee: currentCommittee,
+  };
+
+  return { apartment: finalUpdatedApt, building: syncedBuilding, apartments: cleanedApts };
+}
+
+async function syncDefaultBureauUsers(sql, building) {
+  const c = building?.committee || {};
+  const pres = String(building?.syndicPresident || c.president || '').trim();
+  const treas = String(c.treasurer || '').trim();
+  const tech = String(c.technicalLead || '').trim();
+  if (pres) {
+    await sql`UPDATE gest_users SET full_name = ${pres} WHERE username = 'president'`;
+  }
+  if (treas) {
+    await sql`UPDATE gest_users SET full_name = ${treas} WHERE username = 'tresorier'`;
+  }
+  if (tech) {
+    await sql`UPDATE gest_users SET full_name = ${tech} WHERE username = 'technique'`;
+  }
+}
+
 async function getBuildingState(sql, buildingId) {
   const rows = await sql`SELECT payload FROM gest_buildings WHERE id = ${buildingId} LIMIT 1`;
   if (!rows[0]) return null;
   const parsed = parsePayload(rows[0].payload);
   if (!parsed) return null;
+  const rawApartments = (parsed.apartments || []).map((apt, idx) => ({
+    ...apt,
+    residentPin: apt.residentPin || computeDefaultPin(apt.id, idx),
+  }));
+  const synced = reconcileCommitteeStateServer(parsed.building || {}, rawApartments);
   return {
     ...parsed,
-    apartments: (parsed.apartments || []).map((apt, idx) => ({
-      ...apt,
-      residentPin: apt.residentPin || computeDefaultPin(apt.id, idx),
-    })),
+    building: synced.building,
+    apartments: synced.apartments,
     paymentDeclarations: parsed.paymentDeclarations || [],
     specialCalls: parsed.specialCalls || [],
   };
@@ -904,10 +1275,23 @@ export default {
         const body = await readJsonBody(request);
         const state = await getBuildingState(sql, buildingId);
         if (!state) return jsonResponse({ error: 'Bâtiment introuvable.' }, 404);
-        const nextBuilding = { ...body.building, id: buildingId };
-        await saveBuildingState(sql, buildingId, { ...state, building: nextBuilding });
-        await writeAuditLog(sql, buildingId, actor, 'UPDATE_BUILDING', 'building', buildingId, `Mise à jour paramètres ${nextBuilding.buildingNumber}`);
-        return jsonResponse({ ok: true, building: nextBuilding });
+        const synced = applyCommitteeUpdateServer({ ...body.building, id: buildingId }, state.apartments || []);
+        await saveBuildingState(sql, buildingId, {
+          ...state,
+          building: synced.building,
+          apartments: synced.apartments,
+        });
+        await syncDefaultBureauUsers(sql, synced.building);
+        await writeAuditLog(
+          sql,
+          buildingId,
+          actor,
+          'UPDATE_BUILDING',
+          'building',
+          buildingId,
+          `Mise à jour paramètres & comité ${synced.building.buildingNumber}`
+        );
+        return jsonResponse({ ok: true, building: synced.building, apartments: synced.apartments });
       }
 
       // Apartments
@@ -917,13 +1301,28 @@ export default {
         const apt = body.apartment;
         const state = await getBuildingState(sql, buildingId);
         if (!state || !apt?.id) return jsonResponse({ error: 'Logement invalide.' }, 400);
-        const exists = (state.apartments || []).some((a) => a.id === apt.id);
-        const nextApts = exists
-          ? state.apartments.map((a) => (a.id === apt.id ? apt : a))
-          : [...(state.apartments || []), apt];
-        await saveBuildingState(sql, buildingId, { ...state, apartments: nextApts });
-        await writeAuditLog(sql, buildingId, actor, 'UPDATE_APARTMENT', 'apartment', apt.id, `Fiche ${apt.number} (${apt.resident?.name || ''}) modifiée`);
-        return jsonResponse({ ok: true, apartment: apt });
+        const synced = applyApartmentUpdateServer(apt, state.building || {}, state.apartments || []);
+        await saveBuildingState(sql, buildingId, {
+          ...state,
+          building: synced.building,
+          apartments: synced.apartments,
+        });
+        await syncDefaultBureauUsers(sql, synced.building);
+        await writeAuditLog(
+          sql,
+          buildingId,
+          actor,
+          'UPDATE_APARTMENT',
+          'apartment',
+          synced.apartment.id,
+          `Fiche ${synced.apartment.number} (${synced.apartment.resident?.name || ''}) modifiée`
+        );
+        return jsonResponse({
+          ok: true,
+          apartment: synced.apartment,
+          building: synced.building,
+          apartments: synced.apartments,
+        });
       }
 
       // Payments
