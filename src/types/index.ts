@@ -149,6 +149,8 @@ export interface Incident {
   description: string;
   photoUrl?: string;
   reportedBy: string;
+  reporterApartmentId?: string;
+  reporterPinVerified?: boolean;
   reportedDate: string;
   assignedVendor?: string;
   estimatedCostDZD?: number;

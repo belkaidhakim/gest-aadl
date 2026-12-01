@@ -387,6 +387,66 @@ function validateSafePhotoDataUrl(raw) {
   return trimmed;
 }
 
+function isBureauRoleServer(role) {
+  return role === 'president' || role === 'treasurer' || role === 'technical';
+}
+
+function hashTrackingCode(code) {
+  return crypto.createHash('sha256').update(`gest-inc-track:${String(code || '').trim()}`).digest('hex');
+}
+
+function sanitizeIncidentForPublic(inc) {
+  return {
+    id: inc.id,
+    title: inc.title,
+    category: inc.category,
+    location: inc.location,
+    floor: inc.floor,
+    priority: inc.priority,
+    status: inc.status,
+    reportedDate: inc.reportedDate,
+    assignedVendor: inc.assignedVendor,
+    resolvedDate: inc.resolvedDate,
+    resolutionNotes: inc.resolutionNotes,
+    description: '',
+    photoUrl: undefined,
+    reportedBy: 'Signalement confidentiel',
+    reporterApartmentId: undefined,
+    reporterPinVerified: Boolean(inc.reporterPinVerified),
+    quotes: [],
+    messages: [],
+  };
+}
+
+function sanitizeIncidentForRequester(inc) {
+  const { trackingCodeHash: _h, quotes: _q, ...rest } = inc;
+  return {
+    ...rest,
+    quotes: [],
+  };
+}
+
+function stripIncidentSecretsForBureau(inc) {
+  const { trackingCodeHash: _h, ...rest } = inc;
+  return rest;
+}
+
+function verifyIncidentChatAccess(request, actor, buildingId, incId, sessionSecret, explicitToken = '') {
+  if (isBureauRoleServer(actor?.role)) return true;
+  const headerToken =
+    request.headers.get('x-incident-chat-token') ||
+    explicitToken ||
+    '';
+  if (!headerToken) return false;
+  const claims = verifyToken(String(headerToken).trim(), sessionSecret);
+  return Boolean(
+    claims &&
+      claims.type === 'incident_chat' &&
+      claims.incId === incId &&
+      (!claims.buildingId || claims.buildingId === buildingId)
+  );
+}
+
 function sanitizeDataForResident(data) {
   if (!data) return null;
   return {
@@ -416,6 +476,7 @@ function sanitizeDataForResident(data) {
           }
         : undefined,
     })),
+    incidents: (data.incidents || []).map(sanitizeIncidentForPublic),
     paymentDeclarations: [],
     specialCalls: (data.specialCalls || []).map((sc) => ({
       ...sc,
@@ -794,7 +855,12 @@ export default {
 
       if (urlPath === '/api/state' && method === 'GET') {
         const state = await getBuildingState(sql, buildingId);
-        const payload = actor.role === 'resident' ? sanitizeDataForResident(state) : state;
+        const payload =
+          actor.role === 'resident'
+            ? sanitizeDataForResident(state)
+            : state
+            ? { ...state, incidents: (state.incidents || []).map(stripIncidentSecretsForBureau) }
+            : null;
         return jsonResponse({
           role: actor.role,
           buildingId,
@@ -1151,6 +1217,29 @@ export default {
         const nowIso = new Date().toISOString();
         const effectiveReporter = reportedBy.length >= 2 ? reportedBy : 'Résident du bâtiment';
         const apartmentNumber = String(raw.apartmentNumber || '').trim().slice(0, 30);
+        const rawAptId = String(raw.apartmentId || '').trim();
+        const rawPin = String(raw.pin || '').trim();
+        const matchedApt =
+          (state.apartments || []).find((a) => a.id === rawAptId) ||
+          (apartmentNumber ? (state.apartments || []).find((a) => a.number === apartmentNumber) : null);
+
+        let reporterPinVerified = false;
+        if (rawPin) {
+          if (!matchedApt || String(matchedApt.residentPin || '').trim() !== rawPin) {
+            return jsonResponse(
+              {
+                error:
+                  'Code PIN du logement incorrect. Vérifiez votre code à 4 chiffres ou laissez le champ PIN vide pour recevoir un code de suivi.',
+              },
+              401
+            );
+          }
+          reporterPinVerified = true;
+        }
+
+        const trackingCode = String(crypto.randomInt(100000, 999999));
+        const trackingCodeHash = hashTrackingCode(trackingCode);
+
         const initialMessage = String(raw.initialMessage || '').trim().slice(0, 800);
         const photoUrl = validateSafePhotoDataUrl(raw.photoUrl);
         const openingText = initialMessage || description || `Signalement : ${title} (${location})`;
@@ -1166,6 +1255,9 @@ export default {
           description,
           ...(photoUrl ? { photoUrl } : {}),
           reportedBy: effectiveReporter,
+          ...(matchedApt ? { reporterApartmentId: matchedApt.id } : {}),
+          reporterPinVerified,
+          trackingCodeHash,
           reportedDate: nowIso,
           estimatedCostDZD: 0,
           quotes: [],
@@ -1199,7 +1291,25 @@ export default {
           { type: 'msg_owner', msgId: cleanIncident.messages[0].id, exp: Date.now() + SESSION_TTL_MS },
           sessionSecret
         );
-        return jsonResponse({ ok: true, incident: cleanIncident, editToken }, 201);
+        const chatToken = signToken(
+          {
+            type: 'incident_chat',
+            buildingId,
+            incId: cleanIncident.id,
+            exp: Date.now() + 180 * 24 * 60 * 60 * 1000,
+          },
+          sessionSecret
+        );
+        return jsonResponse(
+          {
+            ok: true,
+            incident: sanitizeIncidentForRequester(cleanIncident),
+            editToken,
+            chatToken,
+            trackingCode,
+          },
+          201
+        );
       }
 
       // Incidents & Quotes
@@ -1271,9 +1381,92 @@ export default {
         return jsonResponse({ ok: true, incident: updatedInc });
       }
 
+      const incUnlockChatMatch = urlPath.match(/^\/api\/incidents\/([^/]+)\/unlock-chat$/);
+      if (incUnlockChatMatch && method === 'POST') {
+        if (!checkResidentChatRateLimit(request)) {
+          return jsonResponse(
+            { error: 'Trop de tentatives récentes. Veuillez patienter quelques minutes.' },
+            429
+          );
+        }
+        const incId = decodeURIComponent(incUnlockChatMatch[1]);
+        const body = await readJsonBody(request);
+        const state = await getBuildingState(sql, buildingId);
+        if (!state) return jsonResponse({ error: 'Bâtiment introuvable.' }, 404);
+        const target = (state.incidents || []).find((inc) => inc.id === incId);
+        if (!target) return jsonResponse({ error: 'Incident introuvable.' }, 404);
+
+        let authorized = isBureauRoleServer(actor.role);
+        const rawTracking = String(body?.trackingCode || '').replace(/\D/g, '').trim();
+        const rawAptId = String(body?.apartmentId || '').trim();
+        const rawPin = String(body?.pin || '').trim();
+
+        if (!authorized && rawTracking && target.trackingCodeHash) {
+          const candidateHash = Buffer.from(hashTrackingCode(rawTracking), 'hex');
+          const expectedHash = Buffer.from(String(target.trackingCodeHash), 'hex');
+          if (
+            candidateHash.length === expectedHash.length &&
+            crypto.timingSafeEqual(candidateHash, expectedHash)
+          ) {
+            authorized = true;
+          }
+        }
+
+        if (!authorized && rawAptId && rawPin) {
+          const apt = (state.apartments || []).find((a) => a.id === rawAptId);
+          if (
+            apt &&
+            String(apt.residentPin || '').trim() === rawPin &&
+            target.reporterApartmentId === apt.id &&
+            target.reporterPinVerified
+          ) {
+            authorized = true;
+          }
+        }
+
+        if (!authorized) {
+          return jsonResponse(
+            {
+              error:
+                'Accès refusé : cette discussion est confidentielle entre le résident demandeur et le Syndic (code de suivi ou PIN non reconnu pour ce signalement).',
+            },
+            403
+          );
+        }
+
+        const chatToken = signToken(
+          {
+            type: 'incident_chat',
+            buildingId,
+            incId: target.id,
+            exp: Date.now() + 180 * 24 * 60 * 60 * 1000,
+          },
+          sessionSecret
+        );
+        return jsonResponse({
+          ok: true,
+          chatToken,
+          incident: isBureauRoleServer(actor.role)
+            ? stripIncidentSecretsForBureau(target)
+            : sanitizeIncidentForRequester(target),
+        });
+      }
+
       const incMessagesMatch = urlPath.match(/^\/api\/incidents\/([^/]+)\/messages$/);
       if (incMessagesMatch && method === 'GET') {
         const incId = decodeURIComponent(incMessagesMatch[1]);
+        const queryToken = reqUrl.searchParams.get('chatToken') || '';
+        if (!verifyIncidentChatAccess(request, actor, buildingId, incId, sessionSecret, queryToken)) {
+          return jsonResponse(
+            {
+              ok: false,
+              locked: true,
+              error:
+                'Canal sécurisé : seuls le demandeur et le Bureau du Syndic peuvent consulter cette discussion.',
+            },
+            403
+          );
+        }
         const state = await getBuildingState(sql, buildingId);
         if (!state) return jsonResponse({ ok: false, error: 'Bâtiment introuvable.' }, 404);
         const target = (state.incidents || []).find((inc) => inc.id === incId);
@@ -1281,6 +1474,9 @@ export default {
         return jsonResponse({
           ok: true,
           messages: target.messages || [],
+          description: target.description || '',
+          photoUrl: target.photoUrl,
+          reportedBy: target.reportedBy,
           status: target.status,
           assignedVendor: target.assignedVendor,
           resolutionNotes: target.resolutionNotes,
@@ -1289,13 +1485,22 @@ export default {
 
       if (incMessagesMatch && method === 'POST') {
         const incId = decodeURIComponent(incMessagesMatch[1]);
+        const body = await readJsonBody(request);
+        if (!verifyIncidentChatAccess(request, actor, buildingId, incId, sessionSecret, body?.chatToken)) {
+          return jsonResponse(
+            {
+              error:
+                'Canal sécurisé : seuls le demandeur et le Bureau du Syndic peuvent participer à cette discussion.',
+            },
+            403
+          );
+        }
         if (actor.role === 'resident' && !checkResidentChatRateLimit(request)) {
           return jsonResponse(
             { error: 'Trop de messages envoyés récemment. Veuillez patienter quelques instants.' },
             429
           );
         }
-        const body = await readJsonBody(request);
         const photoUrl = validateSafePhotoDataUrl(body?.photoUrl);
         const text = String(body?.text || '').trim().slice(0, 800) || (photoUrl ? '📷 Photo jointe' : '');
         if (!text) {
@@ -1308,8 +1513,7 @@ export default {
 
         const aptNum = String(body?.apartmentNumber || '').trim().slice(0, 30);
         const rawSender = String(body?.senderName || '').trim().slice(0, 80);
-        const isBureauSender =
-          actor.role === 'president' || actor.role === 'treasurer' || actor.role === 'technical';
+        const isBureauSender = isBureauRoleServer(actor.role);
         const senderRole = isBureauSender ? actor.role : 'resident';
         const senderName = isBureauSender
           ? actor.fullName
@@ -1352,8 +1556,11 @@ export default {
         const editToken = !isBureauSender
           ? signToken({ type: 'msg_owner', msgId: newMessage.id, exp: Date.now() + SESSION_TTL_MS }, sessionSecret)
           : undefined;
+        const safeOutInc = isBureauSender
+          ? stripIncidentSecretsForBureau(updatedInc)
+          : sanitizeIncidentForRequester(updatedInc);
         return jsonResponse(
-          { ok: true, message: newMessage, incident: updatedInc, ...(editToken ? { editToken } : {}) },
+          { ok: true, message: newMessage, incident: safeOutInc, ...(editToken ? { editToken } : {}) },
           201
         );
       }
@@ -1401,10 +1608,14 @@ export default {
         if (!targetMsg) return jsonResponse({ error: 'Message introuvable.' }, 404);
 
         const tokenClaims = body?.editToken ? verifyToken(String(body.editToken), sessionSecret) : null;
+        const hasChatAccess = verifyIncidentChatAccess(request, actor, buildingId, incId, sessionSecret, body?.chatToken);
         const isOwnerViaToken =
-          tokenClaims?.type === 'msg_owner' && tokenClaims?.msgId === msgId && targetMsg.senderRole === 'resident';
+          hasChatAccess &&
+          tokenClaims?.type === 'msg_owner' &&
+          tokenClaims?.msgId === msgId &&
+          targetMsg.senderRole === 'resident';
         if (!canMaintenance(actor.role) && !isOwnerViaToken) {
-          return jsonResponse({ error: 'Modification réservée à l’auteur ou au Président.' }, 403);
+          return jsonResponse({ error: 'Modification réservée à l’auteur ou au Syndic.' }, 403);
         }
 
         let updatedInc = null;
@@ -1429,7 +1640,12 @@ export default {
           incId,
           `Message modifié dans "${existingInc.title}" : ${text.slice(0, 80)}`
         );
-        return jsonResponse({ ok: true, incident: updatedInc });
+        return jsonResponse({
+          ok: true,
+          incident: canMaintenance(actor.role)
+            ? stripIncidentSecretsForBureau(updatedInc)
+            : sanitizeIncidentForRequester(updatedInc),
+        });
       }
 
       if (incMsgItemMatch && method === 'DELETE') {
@@ -1443,11 +1659,16 @@ export default {
         if (!targetMsg) return jsonResponse({ error: 'Message introuvable.' }, 404);
 
         const queryToken = reqUrl.searchParams.get('editToken') || '';
+        const queryChatToken = reqUrl.searchParams.get('chatToken') || '';
+        const hasChatAccess = verifyIncidentChatAccess(request, actor, buildingId, incId, sessionSecret, queryChatToken);
         const tokenClaims = queryToken ? verifyToken(queryToken, sessionSecret) : null;
         const isOwnerViaToken =
-          tokenClaims?.type === 'msg_owner' && tokenClaims?.msgId === msgId && targetMsg.senderRole === 'resident';
+          hasChatAccess &&
+          tokenClaims?.type === 'msg_owner' &&
+          tokenClaims?.msgId === msgId &&
+          targetMsg.senderRole === 'resident';
         if (!canMaintenance(actor.role) && !isOwnerViaToken) {
-          return jsonResponse({ error: 'Suppression réservée à l’auteur ou au Président.' }, 403);
+          return jsonResponse({ error: 'Suppression réservée à l’auteur ou au Syndic.' }, 403);
         }
 
         let updatedInc = null;
@@ -1469,7 +1690,12 @@ export default {
           incId,
           `Message supprimé dans "${existingInc.title}"`
         );
-        return jsonResponse({ ok: true, incident: updatedInc });
+        return jsonResponse({
+          ok: true,
+          incident: canMaintenance(actor.role)
+            ? stripIncidentSecretsForBureau(updatedInc)
+            : sanitizeIncidentForRequester(updatedInc),
+        });
       }
 
       const incItemMatch = urlPath.match(/^\/api\/incidents\/([^/]+)$/);

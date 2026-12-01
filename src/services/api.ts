@@ -363,30 +363,58 @@ export interface ResidentIncidentReportPayload {
   priority: Incident['priority'];
   description: string;
   reportedBy: string;
+  apartmentId?: string;
   apartmentNumber?: string;
+  pin?: string;
   initialMessage?: string;
   photoUrl?: string;
 }
 
-export const fetchIncidentMessagesRemote = (buildingId: string, incidentId: string) =>
+export const unlockIncidentChatRemote = (
+  buildingId: string,
+  incidentId: string,
+  payload: { trackingCode?: string; apartmentId?: string; pin?: string }
+) =>
+  apiRequest<{ ok: boolean; chatToken: string; incident: Incident }>(
+    `/api/incidents/${encodeURIComponent(incidentId)}/unlock-chat?buildingId=${encodeURIComponent(buildingId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+
+export const fetchIncidentMessagesRemote = (
+  buildingId: string,
+  incidentId: string,
+  chatToken?: string
+) =>
   apiRequest<{
     ok: boolean;
+    locked?: boolean;
     messages: IncidentMessage[];
+    description?: string;
+    photoUrl?: string;
+    reportedBy?: string;
     status: IncidentStatus;
     assignedVendor?: string;
     resolutionNotes?: string;
-  }>(`/api/incidents/${encodeURIComponent(incidentId)}/messages?buildingId=${encodeURIComponent(buildingId)}`);
+  }>(
+    `/api/incidents/${encodeURIComponent(incidentId)}/messages?buildingId=${encodeURIComponent(buildingId)}`,
+    chatToken ? { headers: { 'X-Incident-Chat-Token': chatToken } } : {}
+  );
 
 export const sendIncidentMessageRemote = (
   buildingId: string,
   incidentId: string,
-  payload: { text: string; senderName?: string; apartmentNumber?: string; photoUrl?: string }
+  payload: { text: string; senderName?: string; apartmentNumber?: string; photoUrl?: string },
+  chatToken?: string
 ) =>
   apiRequest<{ ok: boolean; message: IncidentMessage; incident: Incident; editToken?: string }>(
     `/api/incidents/${encodeURIComponent(incidentId)}/messages?buildingId=${encodeURIComponent(buildingId)}`,
     {
       method: 'POST',
-      body: JSON.stringify(payload),
+      headers: chatToken ? { 'X-Incident-Chat-Token': chatToken } : undefined,
+      body: JSON.stringify({ ...payload, ...(chatToken ? { chatToken } : {}) }),
     }
   );
 
@@ -395,13 +423,15 @@ export const updateIncidentMessageRemote = (
   incidentId: string,
   msgId: string,
   text: string,
-  editToken?: string
+  editToken?: string,
+  chatToken?: string
 ) =>
   apiRequest<{ ok: boolean; incident: Incident }>(
     `/api/incidents/${encodeURIComponent(incidentId)}/messages/${encodeURIComponent(msgId)}?buildingId=${encodeURIComponent(buildingId)}`,
     {
       method: 'PUT',
-      body: JSON.stringify({ text, editToken }),
+      headers: chatToken ? { 'X-Incident-Chat-Token': chatToken } : undefined,
+      body: JSON.stringify({ text, editToken, ...(chatToken ? { chatToken } : {}) }),
     }
   );
 
@@ -409,13 +439,15 @@ export const deleteIncidentMessageRemote = (
   buildingId: string,
   incidentId: string,
   msgId: string,
-  editToken?: string
+  editToken?: string,
+  chatToken?: string
 ) => {
   const tokenParam = editToken ? `&editToken=${encodeURIComponent(editToken)}` : '';
   return apiRequest<{ ok: boolean; incident: Incident }>(
     `/api/incidents/${encodeURIComponent(incidentId)}/messages/${encodeURIComponent(msgId)}?buildingId=${encodeURIComponent(buildingId)}${tokenParam}`,
     {
       method: 'DELETE',
+      headers: chatToken ? { 'X-Incident-Chat-Token': chatToken } : undefined,
     }
   );
 };
@@ -432,13 +464,16 @@ export const reportResidentIncidentRemote = (
   buildingId: string,
   report: ResidentIncidentReportPayload
 ) =>
-  apiRequest<{ ok: boolean; incident: Incident; editToken?: string }>(
-    `/api/incidents/report?buildingId=${encodeURIComponent(buildingId)}`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ report }),
-    }
-  );
+  apiRequest<{
+    ok: boolean;
+    incident: Incident;
+    editToken?: string;
+    chatToken?: string;
+    trackingCode?: string;
+  }>(`/api/incidents/report?buildingId=${encodeURIComponent(buildingId)}`, {
+    method: 'POST',
+    body: JSON.stringify({ report }),
+  });
 
 export const addIncidentRemote = (buildingId: string, incident: Incident) =>
   apiRequest(`/api/incidents?buildingId=${encodeURIComponent(buildingId)}`, {

@@ -175,6 +175,68 @@ function canGovernance(role) {
   return role === 'president' || role === 'treasurer' || role === 'technical';
 }
 
+function isBureauRoleServer(role) {
+  return role === 'president' || role === 'treasurer' || role === 'technical';
+}
+
+function hashTrackingCode(code) {
+  return crypto.createHash('sha256').update(`gest-inc-track:${String(code || '').trim()}`).digest('hex');
+}
+
+function validateSafePhotoDataUrl(raw) {
+  if (!raw || typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (trimmed.length > 950000) return undefined;
+  if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+function sanitizeIncidentForPublic(inc) {
+  return {
+    id: inc.id,
+    title: inc.title,
+    category: inc.category,
+    location: inc.location,
+    floor: inc.floor,
+    priority: inc.priority,
+    status: inc.status,
+    reportedDate: inc.reportedDate,
+    assignedVendor: inc.assignedVendor,
+    resolvedDate: inc.resolvedDate,
+    resolutionNotes: inc.resolutionNotes,
+    description: '',
+    photoUrl: undefined,
+    reportedBy: 'Signalement confidentiel',
+    reporterApartmentId: undefined,
+    reporterPinVerified: Boolean(inc.reporterPinVerified),
+    quotes: [],
+    messages: [],
+  };
+}
+
+function sanitizeIncidentForRequester(inc) {
+  const { trackingCodeHash: _h, quotes: _q, ...rest } = inc;
+  return { ...rest, quotes: [] };
+}
+
+function stripIncidentSecretsForBureau(inc) {
+  const { trackingCodeHash: _h, ...rest } = inc;
+  return rest;
+}
+
+function verifyIncidentChatAccess(req, actor, buildingId, incId, explicitToken = '') {
+  if (isBureauRoleServer(actor?.role)) return true;
+  const headerToken = req.headers['x-incident-chat-token'] || explicitToken || '';
+  if (!headerToken) return false;
+  const claims = verifyToken(String(Array.isArray(headerToken) ? headerToken[0] : headerToken).trim());
+  return Boolean(
+    claims &&
+    claims.type === 'incident_chat' &&
+    claims.incId === incId &&
+    (!claims.buildingId || claims.buildingId === buildingId)
+  );
+}
+
 function maskPhone(phone) {
   if (!phone || phone === '-') return '-';
   const clean = String(phone).trim();
@@ -205,12 +267,13 @@ function sanitizeDataForResident(data) {
       },
       tenant: apt.tenant
         ? {
-            name: apt.tenant.name,
-            phone: maskPhone(apt.tenant.phone),
-            startDate: apt.tenant.startDate,
-          }
+          name: apt.tenant.name,
+          phone: maskPhone(apt.tenant.phone),
+          startDate: apt.tenant.startDate,
+        }
         : undefined,
     })),
+    incidents: (data.incidents || []).map(sanitizeIncidentForPublic),
     paymentDeclarations: [],
     specialCalls: (data.specialCalls || []).map((sc) => ({
       ...sc,
@@ -428,7 +491,12 @@ const server = http.createServer(async (req, res) => {
 
       if (urlPath === '/api/state' && method === 'GET') {
         const state = getBuildingState(buildingId);
-        const payload = actor.role === 'resident' ? sanitizeDataForResident(state) : state;
+        const payload =
+          actor.role === 'resident'
+            ? sanitizeDataForResident(state)
+            : state
+              ? { ...state, incidents: (state.incidents || []).map(stripIncidentSecretsForBureau) }
+              : null;
         return sendJson(res, 200, {
           role: actor.role,
           buildingId,
@@ -600,9 +668,30 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { error: 'Veuillez préciser le lieu ou la zone concernée.' });
         }
 
+        const state = getBuildingState(buildingId);
         const nowIso = new Date().toISOString();
         const effectiveReporter = reportedBy.length >= 2 ? reportedBy : 'Résident du bâtiment';
         const apartmentNumber = String(raw.apartmentNumber || '').trim().slice(0, 30);
+        const rawAptId = String(raw.apartmentId || '').trim();
+        const rawPin = String(raw.pin || '').trim();
+        const matchedApt =
+          (state?.apartments || []).find((a) => a.id === rawAptId) ||
+          (apartmentNumber ? (state?.apartments || []).find((a) => a.number === apartmentNumber) : null);
+
+        let reporterPinVerified = false;
+        if (rawPin) {
+          if (!matchedApt || String(matchedApt.residentPin || '').trim() !== rawPin) {
+            return sendJson(res, 401, {
+              error:
+                'Code PIN du logement incorrect. Vérifiez votre code à 4 chiffres ou laissez le champ PIN vide.',
+            });
+          }
+          reporterPinVerified = true;
+        }
+
+        const trackingCode = String(crypto.randomInt(100000, 999999));
+        const trackingCodeHash = hashTrackingCode(trackingCode);
+        const photoUrl = validateSafePhotoDataUrl(raw.photoUrl);
         const initialMessage = String(raw.initialMessage || '').trim().slice(0, 800);
         const openingText = initialMessage || description || `Signalement : ${title} (${location})`;
 
@@ -615,7 +704,11 @@ const server = http.createServer(async (req, res) => {
           priority,
           status: 'signale',
           description,
+          ...(photoUrl ? { photoUrl } : {}),
           reportedBy: effectiveReporter,
+          ...(matchedApt ? { reporterApartmentId: matchedApt.id } : {}),
+          reporterPinVerified,
+          trackingCodeHash,
           reportedDate: nowIso,
           estimatedCostDZD: 0,
           quotes: [],
@@ -626,6 +719,7 @@ const server = http.createServer(async (req, res) => {
               senderName: effectiveReporter,
               ...(apartmentNumber ? { apartmentNumber } : {}),
               text: openingText,
+              ...(photoUrl ? { photoUrl } : {}),
               timestamp: nowIso,
             },
           ],
@@ -643,7 +737,19 @@ const server = http.createServer(async (req, res) => {
           msgId: cleanIncident.messages[0].id,
           exp: Date.now() + SESSION_TTL_MS,
         });
-        return sendJson(res, 201, { ok: true, incident: inc, editToken });
+        const chatToken = signToken({
+          type: 'incident_chat',
+          buildingId,
+          incId: cleanIncident.id,
+          exp: Date.now() + 180 * 24 * 60 * 60 * 1000,
+        });
+        return sendJson(res, 201, {
+          ok: true,
+          incident: sanitizeIncidentForRequester(inc),
+          editToken,
+          chatToken,
+          trackingCode,
+        });
       }
 
       // Incidents & Quotes
@@ -672,14 +778,83 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, inc ? 200 : 404, { ok: Boolean(inc), incident: inc });
       }
 
+      const incUnlockChatMatch = urlPath.match(/^\/api\/incidents\/([^/]+)\/unlock-chat$/);
+      if (incUnlockChatMatch && method === 'POST') {
+        if (!checkResidentReportRateLimit(req)) {
+          return sendJson(res, 429, { error: 'Trop de tentatives récentes. Patientez quelques minutes.' });
+        }
+        const incId = decodeURIComponent(incUnlockChatMatch[1]);
+        const body = await readJsonBody(req);
+        const state = getBuildingState(buildingId);
+        const target = getIncidentById(buildingId, incId);
+        if (!target) return sendJson(res, 404, { error: 'Incident introuvable.' });
+
+        let authorized = isBureauRoleServer(actor.role);
+        const rawTracking = String(body?.trackingCode || '').replace(/\D/g, '').trim();
+        const rawAptId = String(body?.apartmentId || '').trim();
+        const rawPin = String(body?.pin || '').trim();
+
+        if (!authorized && rawTracking && target.trackingCodeHash) {
+          const candidateHash = Buffer.from(hashTrackingCode(rawTracking), 'hex');
+          const expectedHash = Buffer.from(String(target.trackingCodeHash), 'hex');
+          if (
+            candidateHash.length === expectedHash.length &&
+            crypto.timingSafeEqual(candidateHash, expectedHash)
+          ) {
+            authorized = true;
+          }
+        }
+        if (!authorized && rawAptId && rawPin) {
+          const apt = (state?.apartments || []).find((a) => a.id === rawAptId);
+          if (
+            apt &&
+            String(apt.residentPin || '').trim() === rawPin &&
+            target.reporterApartmentId === apt.id &&
+            target.reporterPinVerified
+          ) {
+            authorized = true;
+          }
+        }
+        if (!authorized) {
+          return sendJson(res, 403, {
+            error:
+              'Accès refusé : cette discussion est confidentielle entre le résident demandeur et le Syndic.',
+          });
+        }
+        const chatToken = signToken({
+          type: 'incident_chat',
+          buildingId,
+          incId: target.id,
+          exp: Date.now() + 180 * 24 * 60 * 60 * 1000,
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          chatToken,
+          incident: isBureauRoleServer(actor.role)
+            ? stripIncidentSecretsForBureau(target)
+            : sanitizeIncidentForRequester(target),
+        });
+      }
+
       const incMessagesMatch = urlPath.match(/^\/api\/incidents\/([^/]+)\/messages$/);
       if (incMessagesMatch && method === 'GET') {
         const incId = decodeURIComponent(incMessagesMatch[1]);
+        const queryToken = reqUrl.searchParams.get('chatToken') || '';
+        if (!verifyIncidentChatAccess(req, actor, buildingId, incId, queryToken)) {
+          return sendJson(res, 403, {
+            ok: false,
+            locked: true,
+            error: 'Canal sécurisé : seuls le demandeur et le Syndic peuvent voir cette discussion.',
+          });
+        }
         const target = getIncidentById(buildingId, incId);
         if (!target) return sendJson(res, 404, { ok: false, error: 'Incident introuvable.' });
         return sendJson(res, 200, {
           ok: true,
           messages: target.messages || [],
+          description: target.description || '',
+          photoUrl: target.photoUrl,
+          reportedBy: target.reportedBy,
           status: target.status,
           assignedVendor: target.assignedVendor,
           resolutionNotes: target.resolutionNotes,
@@ -689,21 +864,26 @@ const server = http.createServer(async (req, res) => {
       if (incMessagesMatch && method === 'POST') {
         const incId = decodeURIComponent(incMessagesMatch[1]);
         const body = await readJsonBody(req);
-        const text = String(body?.text || '').trim().slice(0, 800);
-        if (!text) return sendJson(res, 400, { error: 'Veuillez saisir un message.' });
+        if (!verifyIncidentChatAccess(req, actor, buildingId, incId, body?.chatToken)) {
+          return sendJson(res, 403, {
+            error: 'Canal sécurisé : seuls le demandeur et le Syndic peuvent écrire dans cette discussion.',
+          });
+        }
+        const photoUrl = validateSafePhotoDataUrl(body?.photoUrl);
+        const text = String(body?.text || '').trim().slice(0, 800) || (photoUrl ? '📷 Photo jointe' : '');
+        if (!text) return sendJson(res, 400, { error: 'Veuillez saisir un message ou joindre une photo.' });
 
         const aptNum = String(body?.apartmentNumber || '').trim().slice(0, 30);
         const rawSender = String(body?.senderName || '').trim().slice(0, 80);
-        const isBureauSender =
-          actor.role === 'president' || actor.role === 'treasurer' || actor.role === 'technical';
+        const isBureauSender = isBureauRoleServer(actor.role);
         const senderRole = isBureauSender ? actor.role : 'resident';
         const senderName = isBureauSender
           ? actor.fullName
           : rawSender.length >= 2
-          ? rawSender
-          : aptNum
-          ? `Résident (${aptNum})`
-          : 'Résident';
+            ? rawSender
+            : aptNum
+              ? `Résident (${aptNum})`
+              : 'Résident';
 
         const newMessage = {
           id: `msg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
@@ -711,6 +891,7 @@ const server = http.createServer(async (req, res) => {
           senderName,
           ...(!isBureauSender && aptNum ? { apartmentNumber: aptNum } : {}),
           text,
+          ...(photoUrl ? { photoUrl } : {}),
           timestamp: new Date().toISOString(),
         };
 
@@ -720,7 +901,14 @@ const server = http.createServer(async (req, res) => {
         const editToken = !isBureauSender
           ? signToken({ type: 'msg_owner', msgId: newMessage.id, exp: Date.now() + SESSION_TTL_MS })
           : undefined;
-        return sendJson(res, 201, { ok: true, ...resObj, ...(editToken ? { editToken } : {}) });
+        return sendJson(res, 201, {
+          ok: true,
+          message: resObj.message,
+          incident: isBureauSender
+            ? stripIncidentSecretsForBureau(resObj.incident)
+            : sanitizeIncidentForRequester(resObj.incident),
+          ...(editToken ? { editToken } : {}),
+        });
       }
 
       if (incMessagesMatch && method === 'DELETE') {
@@ -744,9 +932,14 @@ const server = http.createServer(async (req, res) => {
         const targetMsg = target?.messages?.find((m) => m.id === msgId);
         if (!targetMsg) return sendJson(res, 404, { error: 'Message introuvable.' });
         const claims = body?.editToken ? verifyToken(String(body.editToken)) : null;
-        const isOwner = claims?.type === 'msg_owner' && claims?.msgId === msgId && targetMsg.senderRole === 'resident';
+        const hasAccess = verifyIncidentChatAccess(req, actor, buildingId, incId, body?.chatToken);
+        const isOwner =
+          hasAccess &&
+          claims?.type === 'msg_owner' &&
+          claims?.msgId === msgId &&
+          targetMsg.senderRole === 'resident';
         if (!canMaintenance(actor.role) && !isOwner) {
-          return sendJson(res, 403, { error: 'Modification réservée à l’auteur ou au Président.' });
+          return sendJson(res, 403, { error: 'Modification réservée à l’auteur ou au Syndic.' });
         }
         const updated = updateIncidentMessage(
           buildingId,
@@ -755,7 +948,12 @@ const server = http.createServer(async (req, res) => {
           text,
           canMaintenance(actor.role) ? actor : { fullName: targetMsg.senderName, role: 'resident' }
         );
-        return sendJson(res, 200, { ok: true, incident: updated });
+        return sendJson(res, 200, {
+          ok: true,
+          incident: canMaintenance(actor.role)
+            ? stripIncidentSecretsForBureau(updated)
+            : sanitizeIncidentForRequester(updated),
+        });
       }
 
       if (incMsgItemMatch && method === 'DELETE') {
@@ -765,10 +963,16 @@ const server = http.createServer(async (req, res) => {
         const targetMsg = target?.messages?.find((m) => m.id === msgId);
         if (!targetMsg) return sendJson(res, 404, { error: 'Message introuvable.' });
         const queryToken = reqUrl.searchParams.get('editToken') || '';
+        const queryChatToken = reqUrl.searchParams.get('chatToken') || '';
+        const hasAccess = verifyIncidentChatAccess(req, actor, buildingId, incId, queryChatToken);
         const claims = queryToken ? verifyToken(queryToken) : null;
-        const isOwner = claims?.type === 'msg_owner' && claims?.msgId === msgId && targetMsg.senderRole === 'resident';
+        const isOwner =
+          hasAccess &&
+          claims?.type === 'msg_owner' &&
+          claims?.msgId === msgId &&
+          targetMsg.senderRole === 'resident';
         if (!canMaintenance(actor.role) && !isOwner) {
-          return sendJson(res, 403, { error: 'Suppression réservée à l’auteur ou au Président.' });
+          return sendJson(res, 403, { error: 'Suppression réservée à l’auteur ou au Syndic.' });
         }
         const updated = deleteIncidentMessage(
           buildingId,
@@ -776,7 +980,12 @@ const server = http.createServer(async (req, res) => {
           msgId,
           canMaintenance(actor.role) ? actor : { fullName: targetMsg.senderName, role: 'resident' }
         );
-        return sendJson(res, 200, { ok: true, incident: updated });
+        return sendJson(res, 200, {
+          ok: true,
+          incident: canMaintenance(actor.role)
+            ? stripIncidentSecretsForBureau(updated)
+            : sanitizeIncidentForRequester(updated),
+        });
       }
 
       const incItemMatch = urlPath.match(/^\/api\/incidents\/([^/]+)$/);

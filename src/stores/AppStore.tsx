@@ -71,6 +71,7 @@ import {
   sendIncidentMessageRemote,
   submitPaymentDeclarationRemote,
   toggleVoteRemote,
+  unlockIncidentChatRemote,
   updateApartmentRemote,
   updateBudgetRemote,
   updateBuildingRemote,
@@ -91,6 +92,72 @@ import { useToast } from '../components/ui/ToastProvider';
 
 const LOCAL_BUILDINGS_KEY = 'gest_aadl_multi_buildings_v3';
 const RESIDENT_MSG_TOKENS_KEY = 'gest_aadl_resident_msg_tokens';
+const RESIDENT_CHAT_TOKENS_KEY = 'gest_aadl_incident_chat_tokens';
+
+interface SavedIncidentChatGrant {
+  chatToken: string;
+  trackingCode?: string;
+}
+
+function loadResidentChatGrants(): Record<string, SavedIncidentChatGrant> {
+  try {
+    const raw = localStorage.getItem(RESIDENT_CHAT_TOKENS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed as Record<string, SavedIncidentChatGrant>;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function saveResidentChatGrant(incId: string, chatToken: string, trackingCode?: string): void {
+  try {
+    const existing = loadResidentChatGrants();
+    const prev = existing[incId];
+    const nextEntry: SavedIncidentChatGrant = {
+      chatToken,
+      trackingCode: trackingCode || prev?.trackingCode,
+    };
+    const entries = Object.entries({ ...existing, [incId]: nextEntry }).slice(-100);
+    localStorage.setItem(RESIDENT_CHAT_TOKENS_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // ignore
+  }
+}
+
+function sanitizeIncidentsForResidentView(
+  incidents: Incident[],
+  cachedIncidents: Incident[]
+): Incident[] {
+  const grants = loadResidentChatGrants();
+  const cachedMap = new Map(cachedIncidents.map((i) => [i.id, i]));
+  return incidents.map((inc) => {
+    if (grants[inc.id]?.chatToken) {
+      const prev = cachedMap.get(inc.id);
+      return {
+        ...inc,
+        description: inc.description || prev?.description || '',
+        photoUrl: inc.photoUrl || prev?.photoUrl,
+        reportedBy:
+          inc.reportedBy && inc.reportedBy !== 'Signalement confidentiel'
+            ? inc.reportedBy
+            : prev?.reportedBy || inc.reportedBy,
+        messages: (inc.messages && inc.messages.length > 0 ? inc.messages : prev?.messages) || [],
+      };
+    }
+    return {
+      ...inc,
+      description: '',
+      photoUrl: undefined,
+      reportedBy: 'Signalement confidentiel',
+      reporterApartmentId: undefined,
+      quotes: [],
+      messages: [],
+    };
+  });
+}
 
 function loadResidentMsgTokens(): Record<string, string> {
   try {
@@ -152,6 +219,12 @@ interface AppStoreValue {
   deleteIncidentMessage: (incidentId: string, msgId: string) => Promise<boolean>;
   clearIncidentMessages: (incidentId: string) => Promise<boolean>;
   canEditOwnMessage: (msgId: string) => boolean;
+  hasIncidentChatAccess: (incidentId: string) => boolean;
+  getIncidentTrackingCode: (incidentId: string) => string | undefined;
+  unlockIncidentChat: (
+    incidentId: string,
+    params: { trackingCode?: string; apartmentId?: string; pin?: string }
+  ) => Promise<boolean>;
   syncIncidentMessages: (incidentId: string) => Promise<void>;
   updateIncidentStatus: (
     incidentId: string,
@@ -325,7 +398,13 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       if (remote) {
-        persistLocal(remote.data, remote.buildingId);
+        const effectiveData = isBureauRole(status.role)
+          ? remote.data
+          : {
+            ...remote.data,
+            incidents: sanitizeIncidentsForResidentView(remote.data.incidents || [], data.incidents || []),
+          };
+        persistLocal(effectiveData, remote.buildingId);
         setActiveBuildingId(remote.buildingId);
         setBuildings(remote.buildings);
       }
@@ -390,14 +469,19 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const switchToResident = useCallback(async () => {
     await logoutBureau();
+    setRole('resident');
+    setUser({ id: 'resident', username: 'resident', fullName: 'Résident', role: 'resident' });
+    setIsDefaultPassword(false);
+    const scrubbed: AppData = {
+      ...data,
+      incidents: sanitizeIncidentsForResidentView(data.incidents || [], []),
+      paymentDeclarations: [],
+    };
+    persistLocal(scrubbed, activeBuildingId);
     if (serverConnected) {
       await refreshFromServer(activeBuildingId);
-    } else {
-      setRole('resident');
-      setUser({ id: 'resident', username: 'resident', fullName: 'Résident', role: 'resident' });
-      setIsDefaultPassword(false);
     }
-  }, [serverConnected, refreshFromServer, activeBuildingId]);
+  }, [data, persistLocal, serverConnected, refreshFromServer, activeBuildingId]);
 
   const savePayment = useCallback(
     async (payment: PaymentRecord) => {
@@ -596,8 +680,15 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (firstMsgId && res.data.editToken) {
           saveResidentMsgToken(firstMsgId, res.data.editToken);
         }
+        if (res.data.chatToken) {
+          saveResidentChatGrant(res.data.incident.id, res.data.chatToken, res.data.trackingCode);
+        }
         persistLocal({ ...data, incidents: [res.data.incident, ...data.incidents] }, activeBuildingId);
-        toast.success(res.data.incident.title);
+        toast.success(
+          res.data.trackingCode
+            ? `Signalement envoyé · Code suivi privé : ${res.data.trackingCode}`
+            : res.data.incident.title
+        );
         return res.data.incident;
       }
 
@@ -608,9 +699,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         payload.description.trim() ||
         `Signalement : ${payload.title.trim()} (${payload.location.trim()})`;
       const localMsgId = `msg-${Date.now()}`;
+      const localIncId = `inc-res-${Date.now()}`;
+      const localTrackingCode = String(100000 + Math.floor(Math.random() * 900000));
       saveResidentMsgToken(localMsgId, 'local-owner');
+      saveResidentChatGrant(localIncId, `local-chat-${localTrackingCode}`, localTrackingCode);
       const localInc: Incident = {
-        id: `inc-res-${Date.now()}`,
+        id: localIncId,
         title: payload.title.trim(),
         category: payload.category,
         location: payload.location.trim(),
@@ -657,13 +751,19 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const cleanText = payload.text.trim() || (payload.photoUrl ? '📷 Photo jointe' : '');
       if (!cleanText) return null;
 
+      const chatToken = loadResidentChatGrants()[incidentId]?.chatToken;
       if (serverConnected) {
-        const res = await sendIncidentMessageRemote(activeBuildingId, incidentId, {
-          text: cleanText,
-          senderName: payload.senderName,
-          apartmentNumber: payload.apartmentNumber,
-          photoUrl: payload.photoUrl,
-        });
+        const res = await sendIncidentMessageRemote(
+          activeBuildingId,
+          incidentId,
+          {
+            text: cleanText,
+            senderName: payload.senderName,
+            apartmentNumber: payload.apartmentNumber,
+            photoUrl: payload.photoUrl,
+          },
+          chatToken
+        );
         if (!res.ok || !res.data?.message) {
           toast.error(res.error || 'Impossible d’envoyer le message');
           return null;
@@ -723,13 +823,69 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return Boolean(tokens[msgId]);
   }, []);
 
+  const hasIncidentChatAccess = useCallback(
+    (incidentId: string): boolean => {
+      if (isBureau) return true;
+      return Boolean(loadResidentChatGrants()[incidentId]?.chatToken);
+    },
+    [isBureau]
+  );
+
+  const getIncidentTrackingCode = useCallback((incidentId: string): string | undefined => {
+    return loadResidentChatGrants()[incidentId]?.trackingCode;
+  }, []);
+
+  const unlockIncidentChat = useCallback(
+    async (
+      incidentId: string,
+      params: { trackingCode?: string; apartmentId?: string; pin?: string }
+    ): Promise<boolean> => {
+      if (serverConnected) {
+        const res = await unlockIncidentChatRemote(activeBuildingId, incidentId, params);
+        if (!res.ok || !res.data?.chatToken) {
+          toast.error(
+            res.error ||
+            'Accès refusé : code de suivi ou code PIN non reconnu pour cette discussion.'
+          );
+          return false;
+        }
+        saveResidentChatGrant(incidentId, res.data.chatToken, params.trackingCode);
+        if (res.data.incident) {
+          persistLocal(
+            {
+              ...data,
+              incidents: data.incidents.map((inc) =>
+                inc.id === incidentId ? { ...inc, ...res.data!.incident } : inc
+              ),
+            },
+            activeBuildingId
+          );
+        }
+        toast.success('Discussion confidentielle déverrouillée');
+        return true;
+      }
+
+      toast.error('Déverrouillage indisponible hors connexion.');
+      return false;
+    },
+    [data, serverConnected, activeBuildingId, persistLocal, toast]
+  );
+
   const updateIncidentMessage = useCallback(
     async (incidentId: string, msgId: string, text: string): Promise<boolean> => {
       const cleanText = text.trim();
       if (!cleanText) return false;
       const editToken = loadResidentMsgTokens()[msgId];
+      const chatToken = loadResidentChatGrants()[incidentId]?.chatToken;
       if (serverConnected) {
-        const res = await updateIncidentMessageRemote(activeBuildingId, incidentId, msgId, cleanText, editToken);
+        const res = await updateIncidentMessageRemote(
+          activeBuildingId,
+          incidentId,
+          msgId,
+          cleanText,
+          editToken,
+          chatToken
+        );
         if (!res.ok) {
           toast.error(res.error || 'Impossible de modifier ce message');
           return false;
@@ -772,8 +928,15 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const deleteIncidentMessage = useCallback(
     async (incidentId: string, msgId: string): Promise<boolean> => {
       const editToken = loadResidentMsgTokens()[msgId];
+      const chatToken = loadResidentChatGrants()[incidentId]?.chatToken;
       if (serverConnected) {
-        const res = await deleteIncidentMessageRemote(activeBuildingId, incidentId, msgId, editToken);
+        const res = await deleteIncidentMessageRemote(
+          activeBuildingId,
+          incidentId,
+          msgId,
+          editToken,
+          chatToken
+        );
         if (!res.ok) {
           toast.error(res.error || 'Impossible de supprimer ce message');
           return false;
@@ -835,7 +998,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const syncIncidentMessages = useCallback(
     async (incidentId: string) => {
       if (!serverConnected) return;
-      const res = await fetchIncidentMessagesRemote(activeBuildingId, incidentId);
+      const chatToken = loadResidentChatGrants()[incidentId]?.chatToken;
+      if (!isBureau && !chatToken) return;
+      const res = await fetchIncidentMessagesRemote(activeBuildingId, incidentId, chatToken);
       if (!res.ok || !res.data) return;
       setData((prev) => ({
         ...prev,
@@ -844,6 +1009,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             ? {
               ...inc,
               messages: res.data!.messages || [],
+              description: res.data!.description ?? inc.description,
+              photoUrl: res.data!.photoUrl ?? inc.photoUrl,
+              reportedBy: res.data!.reportedBy ?? inc.reportedBy,
               status: res.data!.status || inc.status,
               assignedVendor: res.data!.assignedVendor ?? inc.assignedVendor,
               resolutionNotes: res.data!.resolutionNotes ?? inc.resolutionNotes,
@@ -852,7 +1020,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ),
       }));
     },
-    [serverConnected, activeBuildingId]
+    [serverConnected, activeBuildingId, isBureau]
   );
 
   const updateIncidentStatus = useCallback(
@@ -1991,6 +2159,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         deleteIncidentMessage,
         clearIncidentMessages,
         canEditOwnMessage,
+        hasIncidentChatAccess,
+        getIncidentTrackingCode,
+        unlockIncidentChat,
         syncIncidentMessages,
         updateIncidentStatus,
         addIncidentQuote,

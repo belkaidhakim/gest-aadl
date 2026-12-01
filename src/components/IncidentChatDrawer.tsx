@@ -15,6 +15,9 @@ import {
   Trash2,
   Check,
   Camera,
+  Lock,
+  KeyRound,
+  Copy,
 } from 'lucide-react';
 import { Apartment, Incident, UserRole } from '../types';
 import { compressImageToDataUrl } from '../utils/helpers';
@@ -22,6 +25,7 @@ import { useAppStore } from '../stores/AppStore';
 import { useI18n } from '../i18n';
 import { canManageMaintenance } from '../utils/permissions';
 import { useConfirm } from './ui/ConfirmDialog';
+import { useToast } from './ui/ToastProvider';
 
 export const RESIDENT_CHAT_ID_KEY = 'gest_aadl_resident_chat_id';
 
@@ -74,6 +78,7 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const { confirm } = useConfirm();
+  const toast = useToast();
   const {
     data,
     role,
@@ -85,6 +90,9 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
     clearIncidentMessages,
     deleteIncident,
     canEditOwnMessage,
+    hasIncidentChatAccess,
+    getIncidentTrackingCode,
+    unlockIncidentChat,
     syncIncidentMessages,
     updateIncidentStatus,
   } = useAppStore();
@@ -105,7 +113,19 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
     loadSavedResidentIdentity(apartments[0]?.number || '')
   );
 
+  // Security Gate state for unlocking on another device
+  const [unlockTab, setUnlockTab] = useState<'code' | 'pin'>('code');
+  const [trackingInput, setTrackingInput] = useState('');
+  const [unlockAptId, setUnlockAptId] = useState<string>(apartments[0]?.id || '');
+  const [unlockPin, setUnlockPin] = useState('');
+  const [unlocking, setUnlocking] = useState(false);
+  const [, setUnlockedVersion] = useState(0);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const hasAccess = liveIncident ? isBureau || hasIncidentChatAccess(liveIncident.id) : false;
+  const myTrackingCode =
+    liveIncident && !isBureau ? getIncidentTrackingCode(liveIncident.id) : undefined;
 
   useEffect(() => {
     if (!liveIncident) return;
@@ -119,29 +139,54 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
   useEffect(() => {
     if (!liveIncident) return;
     setResidentIdentity(loadSavedResidentIdentity(apartments[0]?.number || ''));
+    setTrackingInput('');
+    setUnlockPin('');
   }, [liveIncident?.id, apartments]);
 
-  // Live polling every 8 seconds while chat drawer is open
+  // Live polling every 8 seconds ONLY when authorized (Demandeur or Syndic)
   useEffect(() => {
-    if (!liveIncident?.id || !serverConnected) return;
+    if (!liveIncident?.id || !serverConnected || !hasAccess) return;
     syncIncidentMessages(liveIncident.id);
     const timer = window.setInterval(() => {
       syncIncidentMessages(liveIncident.id);
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [liveIncident?.id, serverConnected, syncIncidentMessages]);
+  }, [liveIncident?.id, serverConnected, hasAccess, syncIncidentMessages]);
 
-  const messages = liveIncident?.messages || [];
+  const messages = hasAccess ? liveIncident?.messages || [] : [];
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, liveIncident?.id]);
+    if (hasAccess) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages.length, liveIncident?.id, hasAccess]);
 
   if (!liveIncident) return null;
 
   const isResolved = liveIncident.status === 'resolu';
   const canModerate = isBureau && canManageMaintenance(role);
   const canTakeCharge = canModerate && liveIncident.status === 'signale';
+
+  const handleUnlockSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (unlocking) return;
+    setUnlocking(true);
+    try {
+      const ok =
+        unlockTab === 'code'
+          ? await unlockIncidentChat(liveIncident.id, { trackingCode: trackingInput.trim() })
+          : await unlockIncidentChat(liveIncident.id, {
+            apartmentId: unlockAptId,
+            pin: unlockPin.trim(),
+          });
+      if (ok) {
+        setUnlockedVersion((v) => v + 1);
+        await syncIncidentMessages(liveIncident.id);
+      }
+    } finally {
+      setUnlocking(false);
+    }
+  };
 
   const handleSaveMsgEdit = async (msgId: string) => {
     const clean = editingText.trim();
@@ -244,12 +289,13 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
       };
     }
     return {
-      label: lang === 'ar' ? 'ساكن' : 'Résident',
+      label: lang === 'ar' ? 'المبلّغ (ساكن)' : 'Demandeur',
       cls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700',
     };
   };
 
   const handleManualSync = async () => {
+    if (!hasAccess) return;
     setSyncing(true);
     try {
       await syncIncidentMessages(liveIncident.id);
@@ -267,6 +313,7 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
   };
 
   const handleSend = async (customText?: string) => {
+    if (!hasAccess) return;
     const rawContent = (customText ?? text).trim();
     const attachPhoto = customText === undefined ? draftPhotoUrl : '';
     const content = rawContent || (attachPhoto ? (lang === 'ar' ? '📷 صورة مرفقة' : '📷 Photo jointe') : '');
@@ -281,10 +328,10 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
     const composedSender = cleanName
       ? `${cleanName}${aptNum ? ` (${aptNum})` : ''}`
       : aptNum
-      ? `${lang === 'ar' ? 'ساكن' : 'Résident'} (${aptNum})`
-      : lang === 'ar'
-      ? 'ساكن بالعمارة'
-      : 'Résident';
+        ? `${lang === 'ar' ? 'ساكن' : 'Résident'} (${aptNum})`
+        : lang === 'ar'
+          ? 'ساكن بالعمارة'
+          : 'Résident';
 
     setSending(true);
     try {
@@ -306,20 +353,20 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
   const quickReplies = isBureau
     ? lang === 'ar'
       ? [
-          'تم استلام البلاغ، سنتحقق فوراً.',
-          'تم الاتصال بشركة الصيانة المختصة.',
-          'التقني بصدد التدخل حالياً في العمارة.',
-          'تم إصلاح العطل، شكراً على التبليغ.',
-        ]
+        'تم استلام البلاغ، سنتحقق فوراً.',
+        'تم الاتصال بشركة الصيانة المختصة.',
+        'التقني بصدد التدخل حالياً في العمارة.',
+        'تم إصلاح العطل، شكراً على التبليغ.',
+      ]
       : [
-          'Bien reçu, je vérifie immédiatement.',
-          'La société de maintenance a été contactée.',
-          'Le technicien est en cours d’intervention.',
-          'Panne réparée, merci pour votre signalement.',
-        ]
+        'Bien reçu, je vérifie immédiatement.',
+        'La société de maintenance a été contactée.',
+        'Le technicien est en cours d’intervention.',
+        'Panne réparée, merci pour votre signalement.',
+      ]
     : lang === 'ar'
-    ? ['العطل لا يزال مستمراً حالياً', 'التقني متواجد في عين المكان', 'تم حل المشكلة، شكراً لكم']
-    : ['Le problème persiste actuellement', 'Le technicien est sur place', 'C’est réglé, merci pour votre réactivité !'];
+      ? ['العطل لا يزال مستمراً حالياً', 'التقني متواجد في عين المكان', 'تم حل المشكلة، شكراً لكم']
+      : ['Le problème persiste actuellement', 'Le technicien est sur place', 'C’est réglé, merci pour votre réactivité !'];
 
   return (
     <div className="fixed inset-0 z-[60] flex justify-end no-print">
@@ -334,28 +381,29 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <MessageSquare className="w-4 h-4" />
+                <Lock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
-                    {lang === 'ar' ? 'قناة تواصل مباشر — متابعة العطل' : 'Canal Direct Président — Suivi Panne'}
+                    {lang === 'ar'
+                      ? 'قناة سرية مؤمّنة — المبلّغ ↔ السانديك'
+                      : 'Canal Privé Sécurisé — Demandeur ↔ Syndic'}
                   </h3>
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    {serverConnected
-                      ? lang === 'ar'
-                        ? 'مباشر'
-                        : 'En direct'
-                      : lang === 'ar'
-                      ? 'محلي'
-                      : 'Local'}
+                    <ShieldCheck className="w-3 h-3" />
+                    {lang === 'ar' ? 'خاص وسري' : 'Confidentiel'}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                   {isBureau
-                    ? `${lang === 'ar' ? 'مبلّغ من طرف:' : 'Signalé par :'} ${liveIncident.reportedBy}`
-                    : `${lang === 'ar' ? 'مباشرة مع الرئيس:' : 'Avec'} ${syndicPresident}`}
+                    ? `${lang === 'ar' ? 'المبلّغ:' : 'Demandeur :'} ${liveIncident.reportedBy}${liveIncident.reporterPinVerified ? ' · ✓ PIN vérifié' : ''
+                    }`
+                    : hasAccess
+                      ? `${lang === 'ar' ? 'سري مع الرئيس:' : 'Échange privé avec'} ${syndicPresident}`
+                      : lang === 'ar'
+                        ? 'محادثة محمية خاصة بصاحب البلاغ ومكتب السانديك'
+                        : 'Visible uniquement par le demandeur et le Syndic'}
                 </p>
               </div>
             </div>
@@ -381,7 +429,7 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
-              {serverConnected && (
+              {serverConnected && hasAccess && (
                 <button
                   type="button"
                   onClick={handleManualSync}
@@ -400,6 +448,31 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Tracking Code Reminder Pill for the Requester */}
+          {myTrackingCode && hasAccess && (
+            <div className="px-3 py-1.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80 flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-emerald-900 dark:text-emerald-200">
+                🔑 {lang === 'ar' ? 'رمز المتابعة السري:' : 'Votre code de suivi confidentiel :'}{' '}
+                <strong className="font-mono tracking-wider">{myTrackingCode}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(myTrackingCode);
+                  toast.success(
+                    lang === 'ar'
+                      ? 'تم نسخ رمز المتابعة السري'
+                      : 'Code de suivi copié (utile sur un autre appareil)'
+                  );
+                }}
+                className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-bold hover:underline cursor-pointer"
+              >
+                <Copy className="w-3 h-3" />
+                <span>{lang === 'ar' ? 'نسخ' : 'Copier'}</span>
+              </button>
+            </div>
+          )}
 
           {/* Incident Context Strip */}
           <div className="p-2.5 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -452,294 +525,369 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
           </div>
         </div>
 
-        {/* Messages Scroll Area */}
-        <div className="grow overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/50 dark:bg-slate-950/40">
-          {liveIncident.photoUrl && (
-            <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                {lang === 'ar' ? 'صورة العطل المرفقة' : 'Photo initiale du signalement'}
+        {/* LOCKED SECURITY GATE FOR NON-REQUESTERS */}
+        {!hasAccess ? (
+          <div className="grow overflow-y-auto p-6 flex flex-col justify-center space-y-5 bg-slate-50/50 dark:bg-slate-950/40 text-xs">
+            <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center mx-auto">
+                <Lock className="w-6 h-6" />
               </div>
-              <img
-                src={liveIncident.photoUrl}
-                alt={liveIncident.title}
-                onClick={() => setLightboxUrl(liveIncident.photoUrl!)}
-                className="max-h-44 rounded-lg object-cover cursor-pointer border border-slate-200 dark:border-slate-700"
-              />
-            </div>
-          )}
 
-          {/* Initial Report Summary Card if no messages yet or as context */}
-          {liveIncident.description && messages.length === 0 && (
-            <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 text-xs space-y-1">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                {lang === 'ar' ? 'تفاصيل البلاغ الأولي' : 'Description initiale du signalement'}
+              <div className="text-center space-y-1.5">
+                <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  {lang === 'ar'
+                    ? 'محادثة سرية بين المبلّغ ومكتب السانديك'
+                    : 'Discussion strictement confidentielle'}
+                </h4>
+                <p className="text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'حفاظاً على خصوصية السكان، لا يمكن لأي شخص الاطلاع على محتوى هذه المحادثة أو الصور المرفقة بها باستثناء صاحب البلاغ ومكتب السانديك.'
+                    : 'Personne ne peut lire cette conversation ni voir ses photos hormis le résident demandeur et le Bureau du Syndic.'}
+                </p>
               </div>
-              <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
-                {liveIncident.description}
-              </p>
-            </div>
-          )}
 
-          {messages.length === 0 ? (
-            <div className="py-10 text-center space-y-2 text-xs text-slate-500 dark:text-slate-400">
-              <MessageSquare className="w-8 h-8 text-emerald-500/70 mx-auto" />
-              <p className="font-semibold text-slate-700 dark:text-slate-200">
-                {lang === 'ar'
-                  ? 'ابدأ المحادثة حول هذا العطل'
-                  : 'Aucun message dans ce fil pour le moment'}
-              </p>
-              <p className="max-w-xs mx-auto text-[11px]">
-                {isBureau
-                  ? lang === 'ar'
-                    ? 'أرسل رداً لطمأنة السكان وإعلامهم بتقدم التدخل التقني.'
-                    : 'Écrivez un message pour informer les résidents de la prise en charge ou de l’avancement.'
-                  : lang === 'ar'
-                  ? 'اكتب رسالتك هنا للتواصل مباشرة مع رئيس مكتب السانديك بخصوص هذا العطل.'
-                  : 'Écrivez un message ci-dessous pour échanger directement avec le Président du Syndic.'}
-              </p>
-            </div>
-          ) : (
-            messages.map((msg) => {
-              const msgIsBureau =
-                msg.senderRole === 'president' ||
-                msg.senderRole === 'treasurer' ||
-                msg.senderRole === 'technical';
-              const isOwnSide = isBureau ? msgIsBureau : !msgIsBureau;
-              const badge = getRoleBadge(msg.senderRole);
-              const canEditMsg = canModerate || (!msgIsBureau && canEditOwnMessage(msg.id));
-              const isEditingThis = editingMsgId === msg.id;
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <p className="font-bold text-slate-700 dark:text-slate-200 text-center">
+                  {lang === 'ar'
+                    ? 'هل أنت صاحب هذا البلاغ من جهاز آخر؟'
+                    : 'Vous êtes l’auteur de ce signalement sur un autre appareil ?'}
+                </p>
 
-              return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${isOwnSide ? 'items-end' : 'items-start'}`}
-                >
-                  <div className="flex items-center gap-1.5 mb-1 px-1 text-[10px] flex-wrap">
-                    {msgIsBureau ? (
-                      <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : (
-                      <User className="w-3 h-3 text-slate-400 shrink-0" />
-                    )}
-                    <span className="font-bold text-slate-700 dark:text-slate-300">{msg.senderName}</span>
-                    <span className={`px-1.5 py-0.2 rounded border text-[9px] font-semibold ${badge.cls}`}>
-                      {badge.label}
-                    </span>
-                    <span className="font-mono text-slate-400">
-                      {formatTime(msg.timestamp)}
-                      {msg.editedAt ? (lang === 'ar' ? ' (معدّل)' : ' (modifié)') : ''}
-                    </span>
-                    {canEditMsg && !isEditingThis && (
-                      <span className="inline-flex items-center gap-1 ms-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingMsgId(msg.id);
-                            setEditingText(msg.text);
-                          }}
-                          title={lang === 'ar' ? 'تعديل الرسالة' : 'Modifier ce message'}
-                          className="p-0.5 rounded text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteMsg(msg.id, msg.text)}
-                          title={lang === 'ar' ? 'حذف الرسالة' : 'Supprimer ce message'}
-                          className="p-0.5 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </span>
-                    )}
-                  </div>
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setUnlockTab('code')}
+                    className={`py-1.5 px-2 rounded-lg font-bold cursor-pointer ${unlockTab === 'code'
+                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                        : 'text-slate-500'
+                      }`}
+                  >
+                    {lang === 'ar' ? 'رمز المتابعة (6 أرقام)' : 'Code suivi (6 chiffres)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUnlockTab('pin')}
+                    className={`py-1.5 px-2 rounded-lg font-bold cursor-pointer ${unlockTab === 'pin'
+                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                        : 'text-slate-500'
+                      }`}
+                  >
+                    {lang === 'ar' ? 'الشقة + الرمز PIN' : 'Logement + PIN'}
+                  </button>
+                </div>
 
-                  {isEditingThis ? (
-                    <div className="w-full max-w-[90%] rounded-2xl p-2.5 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 shadow-xs space-y-2">
-                      <textarea
-                        rows={2}
-                        maxLength={800}
-                        value={editingText}
-                        onChange={(e) => setEditingText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSaveMsgEdit(msg.id);
-                          } else if (e.key === 'Escape') {
-                            setEditingMsgId(null);
-                            setEditingText('');
-                          }
-                        }}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white resize-none"
+                <form onSubmit={handleUnlockSubmit} className="space-y-3">
+                  {unlockTab === 'code' ? (
+                    <div>
+                      <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        {lang === 'ar'
+                          ? 'أدخل رمز المتابعة المكون من 6 أرقام'
+                          : 'Code de suivi reçu lors du signalement'}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        value={trackingInput}
+                        onChange={(e) => setTrackingInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="Ex : 749205"
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center font-mono font-bold text-base tracking-[0.35em]"
                       />
-                      <div className="flex items-center justify-end gap-1.5 text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingMsgId(null);
-                            setEditingText('');
-                          }}
-                          className="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                        >
-                          {t('cancel')}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={savingEdit || !editingText.trim()}
-                          onClick={() => handleSaveMsgEdit(msg.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold cursor-pointer"
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>{t('save')}</span>
-                        </button>
-                      </div>
                     </div>
                   ) : (
-                    <div
-                      className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line shadow-2xs ${
-                        msgIsBureau
-                          ? isOwnSide
-                            ? 'bg-emerald-600 text-white rounded-ee-sm'
-                            : 'bg-emerald-50 dark:bg-emerald-950/60 text-slate-900 dark:text-emerald-50 border border-emerald-200 dark:border-emerald-800/80 rounded-es-sm'
-                          : isOwnSide
-                          ? 'bg-slate-900 dark:bg-emerald-600 text-white rounded-ee-sm'
-                          : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-es-sm'
-                      }`}
-                    >
-                      {msg.photoUrl && (
-                        <img
-                          src={msg.photoUrl}
-                          alt="Pièce jointe"
-                          onClick={() => setLightboxUrl(msg.photoUrl!)}
-                          className="max-h-44 rounded-xl object-cover mb-1.5 cursor-pointer border border-white/20"
-                        />
-                      )}
-                      {msg.text}
+                    <div className="grid grid-cols-5 gap-2">
+                      <select
+                        value={unlockAptId}
+                        onChange={(e) => setUnlockAptId(e.target.value)}
+                        className="col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold"
+                      >
+                        {apartments.map((apt) => (
+                          <option key={apt.id} value={apt.id}>
+                            {apt.number}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        required
+                        value={unlockPin}
+                        onChange={(e) => setUnlockPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        placeholder="PIN ••••"
+                        className="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-center font-mono tracking-widest"
+                      />
                     </div>
                   )}
-                </div>
-              );
-            })
-          )}
-          <div ref={bottomRef} />
-        </div>
 
-        {/* Composer Footer */}
-        <div className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 shrink-0">
-          {/* Quick Reply Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            {quickReplies.map((qr) => (
-              <button
-                key={qr}
-                type="button"
-                disabled={sending}
-                onClick={() => handleSend(qr)}
-                className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-700 dark:hover:text-emerald-300 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer"
-              >
-                {qr}
-              </button>
-            ))}
-          </div>
-
-          {/* Resident Apartment / Name compact bar */}
-          {!isBureau && (
-            <div className="grid grid-cols-5 gap-2 text-[11px]">
-              <select
-                value={residentIdentity.apartmentNumber}
-                onChange={(e) => {
-                  const next = { ...residentIdentity, apartmentNumber: e.target.value };
-                  setResidentIdentity(next);
-                  saveResidentIdentity(next.apartmentNumber, next.name);
-                }}
-                aria-label={lang === 'ar' ? 'رقم الشقة' : "N° d'appartement"}
-                className="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
-              >
-                <option value="">{lang === 'ar' ? 'الشقة...' : 'Logement...'}</option>
-                {apartments.map((apt) => (
-                  <option key={apt.id} value={apt.number}>
-                    {apt.number}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                maxLength={50}
-                value={residentIdentity.name}
-                onChange={(e) => {
-                  const next = { ...residentIdentity, name: e.target.value };
-                  setResidentIdentity(next);
-                  saveResidentIdentity(next.apartmentNumber, next.name);
-                }}
-                placeholder={lang === 'ar' ? 'اسمك (اختياري)' : 'Votre nom (optionnel)'}
-                className="col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
-              />
-            </div>
-          )}
-
-          {draftPhotoUrl && (
-            <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs">
-              <div className="flex items-center gap-2">
-                <img src={draftPhotoUrl} alt="Aperçu" className="w-10 h-10 rounded-lg object-cover" />
-                <span className="font-semibold text-emerald-800 dark:text-emerald-200">
-                  {lang === 'ar' ? 'صورة جاهزة للإرسال' : 'Photo prête à envoyer'}
-                </span>
+                  <button
+                    type="submit"
+                    disabled={
+                      unlocking ||
+                      (unlockTab === 'code' ? trackingInput.length < 6 : unlockPin.length < 4)
+                    }
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    <span>
+                      {unlocking
+                        ? 'Vérification...'
+                        : lang === 'ar'
+                          ? 'فتح محادثتي السرية'
+                          : 'Déverrouiller ma discussion'}
+                    </span>
+                  </button>
+                </form>
               </div>
-              <button
-                type="button"
-                onClick={() => setDraftPhotoUrl('')}
-                className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
-          )}
+          </div>
+        ) : (
+          <>
+            {/* Authorized Messages Scroll Area */}
+            <div className="grow overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/50 dark:bg-slate-950/40">
+              {liveIncident.photoUrl && (
+                <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    {lang === 'ar' ? 'صورة العطل المرفقة' : 'Photo confidentielle du signalement'}
+                  </div>
+                  <img
+                    src={liveIncident.photoUrl}
+                    alt={liveIncident.title}
+                    onClick={() => setLightboxUrl(liveIncident.photoUrl!)}
+                    className="max-h-44 rounded-lg object-cover cursor-pointer border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+              )}
 
-          {/* Input + Photo + Send */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            className="flex items-end gap-2"
-          >
-            <label
-              title={lang === 'ar' ? 'إرفاق صورة' : 'Joindre une photo'}
-              className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
-            >
-              <Camera className="w-4 h-4" />
-              <input type="file" accept="image/*" onChange={handleAttachPhoto} className="hidden" />
-            </label>
-            <textarea
-              rows={2}
-              maxLength={800}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
+              {liveIncident.description && messages.length === 0 && (
+                <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 text-xs space-y-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                    {lang === 'ar' ? 'تفاصيل البلاغ الأولي' : 'Description initiale du signalement'}
+                  </div>
+                  <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                    {liveIncident.description}
+                  </p>
+                </div>
+              )}
+
+              {messages.length === 0 ? (
+                <div className="py-10 text-center space-y-2 text-xs text-slate-500 dark:text-slate-400">
+                  <MessageSquare className="w-8 h-8 text-emerald-500/70 mx-auto" />
+                  <p className="font-semibold text-slate-700 dark:text-slate-200">
+                    {lang === 'ar'
+                      ? 'ابدأ المحادثة السرية حول هذا العطل'
+                      : 'Aucun message dans ce canal privé pour le moment'}
+                  </p>
+                </div>
+              ) : (
+                messages.map((msg) => {
+                  const msgIsBureau =
+                    msg.senderRole === 'president' ||
+                    msg.senderRole === 'treasurer' ||
+                    msg.senderRole === 'technical';
+                  const isOwnSide = isBureau ? msgIsBureau : !msgIsBureau;
+                  const badge = getRoleBadge(msg.senderRole);
+                  const canEditMsg = canModerate || (!msgIsBureau && canEditOwnMessage(msg.id));
+                  const isEditingThis = editingMsgId === msg.id;
+
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col ${isOwnSide ? 'items-end' : 'items-start'}`}
+                    >
+                      <div className="flex items-center gap-1.5 mb-1 px-1 text-[10px] flex-wrap">
+                        {msgIsBureau ? (
+                          <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        ) : (
+                          <User className="w-3 h-3 text-slate-400 shrink-0" />
+                        )}
+                        <span className="font-bold text-slate-700 dark:text-slate-300">
+                          {msg.senderName}
+                        </span>
+                        <span className={`px-1.5 py-0.2 rounded border text-[9px] font-semibold ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                        <span className="font-mono text-slate-400">
+                          {formatTime(msg.timestamp)}
+                          {msg.editedAt ? (lang === 'ar' ? ' (معدّل)' : ' (modifié)') : ''}
+                        </span>
+                        {canEditMsg && !isEditingThis && (
+                          <span className="inline-flex items-center gap-1 ms-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMsgId(msg.id);
+                                setEditingText(msg.text);
+                              }}
+                              title={lang === 'ar' ? 'تعديل الرسالة' : 'Modifier ce message'}
+                              className="p-0.5 rounded text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMsg(msg.id, msg.text)}
+                              title={lang === 'ar' ? 'حذف الرسالة' : 'Supprimer ce message'}
+                              className="p-0.5 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </span>
+                        )}
+                      </div>
+
+                      {isEditingThis ? (
+                        <div className="w-full max-w-[90%] rounded-2xl p-2.5 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 shadow-xs space-y-2">
+                          <textarea
+                            rows={2}
+                            maxLength={800}
+                            value={editingText}
+                            onChange={(e) => setEditingText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault();
+                                handleSaveMsgEdit(msg.id);
+                              } else if (e.key === 'Escape') {
+                                setEditingMsgId(null);
+                                setEditingText('');
+                              }
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white resize-none"
+                          />
+                          <div className="flex items-center justify-end gap-1.5 text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingMsgId(null);
+                                setEditingText('');
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                            >
+                              {t('cancel')}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingEdit || !editingText.trim()}
+                              onClick={() => handleSaveMsgEdit(msg.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold cursor-pointer"
+                            >
+                              <Check className="w-3 h-3" />
+                              <span>{t('save')}</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line shadow-2xs ${msgIsBureau
+                              ? isOwnSide
+                                ? 'bg-emerald-600 text-white rounded-ee-sm'
+                                : 'bg-emerald-50 dark:bg-emerald-950/60 text-slate-900 dark:text-emerald-50 border border-emerald-200 dark:border-emerald-800/80 rounded-es-sm'
+                              : isOwnSide
+                                ? 'bg-slate-900 dark:bg-emerald-600 text-white rounded-ee-sm'
+                                : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-es-sm'
+                            }`}
+                        >
+                          {msg.photoUrl && (
+                            <img
+                              src={msg.photoUrl}
+                              alt="Pièce jointe"
+                              onClick={() => setLightboxUrl(msg.photoUrl!)}
+                              className="max-h-44 rounded-xl object-cover mb-1.5 cursor-pointer border border-white/20"
+                            />
+                          )}
+                          {msg.text}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            {/* Composer Footer */}
+            <div className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 shrink-0">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {quickReplies.map((qr) => (
+                  <button
+                    key={qr}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => handleSend(qr)}
+                    className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-700 dark:hover:text-emerald-300 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer"
+                  >
+                    {qr}
+                  </button>
+                ))}
+              </div>
+
+              {draftPhotoUrl && (
+                <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs">
+                  <div className="flex items-center gap-2">
+                    <img src={draftPhotoUrl} alt="Aperçu" className="w-10 h-10 rounded-lg object-cover" />
+                    <span className="font-semibold text-emerald-800 dark:text-emerald-200">
+                      {lang === 'ar' ? 'صورة سرية جاهزة للإرسال' : 'Photo prête à envoyer en privé'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDraftPhotoUrl('')}
+                    className="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              <form
+                onSubmit={(e) => {
                   e.preventDefault();
                   handleSend();
-                }
-              }}
-              placeholder={
-                isBureau
-                  ? lang === 'ar'
-                    ? 'اكتب رد المكتب للسكان (Enter للإرسال)...'
-                    : 'Répondre aux résidents en tant que Bureau Syndic (Entrée pour envoyer)...'
-                  : lang === 'ar'
-                  ? 'اكتب رسالتك لرئيس السانديك (Enter للإرسال)...'
-                  : 'Écrire au Président du Syndic (Entrée pour envoyer)...'
-              }
-              className="grow px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-            />
-            <button
-              type="submit"
-              disabled={sending || (!text.trim() && !draftPhotoUrl)}
-              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'إرسال' : 'Envoyer'}</span>
-            </button>
-          </form>
-        </div>
+                }}
+                className="flex items-end gap-2"
+              >
+                <label
+                  title={lang === 'ar' ? 'إرفاق صورة' : 'Joindre une photo'}
+                  className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-600 dark:text-slate-300 hover:text-emerald-600 border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
+                >
+                  <Camera className="w-4 h-4" />
+                  <input type="file" accept="image/*" onChange={handleAttachPhoto} className="hidden" />
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={800}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  placeholder={
+                    isBureau
+                      ? lang === 'ar'
+                        ? 'اكتب رد المكتب السري للمبلّغ (Enter للإرسال)...'
+                        : 'Répondre en privé au demandeur (Entrée pour envoyer)...'
+                      : lang === 'ar'
+                        ? 'اكتب رسالتك السرية للسانديك (Enter للإرسال)...'
+                        : 'Message privé au Syndic (Entrée pour envoyer)...'
+                  }
+                  className="grow px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white resize-none focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                />
+                <button
+                  type="submit"
+                  disabled={sending || (!text.trim() && !draftPhotoUrl)}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'إرسال' : 'Envoyer'}</span>
+                </button>
+              </form>
+            </div>
+          </>
+        )}
       </aside>
 
       {lightboxUrl && (

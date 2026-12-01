@@ -18,6 +18,7 @@ import {
   MessageSquare,
   KeyRound,
   CreditCard,
+  Lock,
 } from 'lucide-react';
 import { Incident, PaymentRecord } from '../../types';
 import {
@@ -47,7 +48,7 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
   onViewReceipt,
 }) => {
   const { lang, isRtl, t } = useI18n();
-  const { data, reportResidentIncident } = useAppStore();
+  const { data, reportResidentIncident, hasIncidentChatAccess } = useAppStore();
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isMyAptOpen, setIsMyAptOpen] = useState(false);
   const [declareAptId, setDeclareAptId] = useState<string | null>(null);
@@ -193,8 +194,8 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border ${hasUrgentIssue
-                    ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
-                    : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                  ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
+                  : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
                   }`}
               >
                 <span
@@ -352,10 +353,10 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
               </span>
               <div
                 className={`text-2xl font-black font-mono tracking-tight tabular-nums ${operationalElevators === totalElevators
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : operationalElevators > 0
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-rose-600 dark:text-rose-400'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : operationalElevators > 0
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-rose-600 dark:text-rose-400'
                   }`}
               >
                 {operationalElevators} / {totalElevators}
@@ -383,8 +384,8 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
                 <span
                   key={idx}
                   className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1 rounded-lg font-semibold ${isDown
-                      ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                      : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                    : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                     }`}
                 >
                   <span
@@ -409,8 +410,8 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
               </span>
               <div
                 className={`text-lg font-extrabold tracking-tight ${openWaterIncidents.length > 0
-                    ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
                   }`}
               >
                 {openWaterIncidents.length > 0 ? t('boosterAlert') : t('waterNormal')}
@@ -476,7 +477,7 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
               <div className="space-y-3">
                 {openIncidents.slice(0, 4).map((inc) => {
                   const stepIdx = inc.status === 'en_cours' ? 2 : 1;
-                  const msgCount = (inc.messages || []).length;
+                  const isMyChat = hasIncidentChatAccess(inc.id);
                   return (
                     <div
                       key={inc.id}
@@ -493,8 +494,8 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
                           <div className="flex items-center gap-2 flex-wrap">
                             <span
                               className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${inc.priority === 'urgente'
-                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-                                  : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
                                 }`}
                             >
                               {inc.priority === 'urgente' ? t('urgent') : t('inProgress')}
@@ -510,12 +511,20 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
                               e.stopPropagation();
                               setChatIncident(inc);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer shadow-2xs"
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${isMyChat
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs'
+                                : 'bg-white dark:bg-slate-900 hover:bg-slate-100 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                              }`}
                           >
-                            <MessageSquare className="w-3 h-3" />
+                            {isMyChat ? <MessageSquare className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                             <span>
-                              {lang === 'ar' ? 'محادثة الرئيس' : 'Chat Président'}
-                              {msgCount > 0 ? ` (${msgCount})` : ''}
+                              {isMyChat
+                                ? lang === 'ar'
+                                  ? 'محادثتي السرية'
+                                  : 'Ma discussion privée'
+                                : lang === 'ar'
+                                  ? 'خاص بالمبلّغ'
+                                  : 'Accès Demandeur'}
                             </span>
                           </button>
                           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
@@ -603,10 +612,10 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
                 <div className="flex items-center justify-between gap-2 text-[10px]">
                   <span
                     className={`font-bold uppercase px-1.5 py-0.5 rounded ${notice.type === 'urgent'
-                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-                        : notice.type === 'coupure_eau'
-                          ? 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
-                          : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                      : notice.type === 'coupure_eau'
+                        ? 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
+                        : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
                       }`}
                   >
                     {notice.type === 'coupure_eau' ? t('waterCut') : notice.type}

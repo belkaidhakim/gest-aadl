@@ -13,6 +13,7 @@ import {
   MessageSquare,
   Camera,
   Trash2,
+  Lock,
 } from 'lucide-react';
 import { Apartment, Incident, IncidentCategory, IncidentPriority } from '../../types';
 import { ResidentIncidentReportPayload } from '../../services/api';
@@ -53,6 +54,7 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
   const [description, setDescription] = useState<string>('');
   const [apartmentNumber, setApartmentNumber] = useState<string>(savedIdentity.apartmentNumber);
   const [reporterName, setReporterName] = useState<string>(savedIdentity.name);
+  const [pin, setPin] = useState<string>('');
   const [photoUrl, setPhotoUrl] = useState<string>('');
   const [compressingPhoto, setCompressingPhoto] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -83,43 +85,43 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
     defaultLocation: string;
     icon: React.ReactNode;
   }> = [
-    {
-      id: 'ascenseur',
-      label: lang === 'ar' ? 'المصاعد' : 'Ascenseur',
-      defaultLocation: lang === 'ar' ? 'المصعد الأيسر (رقم 1)' : 'Ascenseur N°1 (Gauche)',
-      icon: <Layers className="w-4 h-4 text-amber-500" />,
-    },
-    {
-      id: 'surpresseur_eau',
-      label: lang === 'ar' ? 'المياه والضغط' : 'Eau & Surpresseur',
-      defaultLocation: lang === 'ar' ? 'الطابق السفلي — خزان المياه' : 'Sous-sol — Bâche à eau / Surpresseur',
-      icon: <Droplet className="w-4 h-4 text-sky-500" />,
-    },
-    {
-      id: 'electricite_eclairage',
-      label: lang === 'ar' ? 'الكهرباء والإنارة' : 'Électricité & Éclairage',
-      defaultLocation: lang === 'ar' ? 'إنارة الدرج / الطابق' : 'Éclairage palier / cage escalier',
-      icon: <Zap className="w-4 h-4 text-yellow-500" />,
-    },
-    {
-      id: 'porte_interphone',
-      label: lang === 'ar' ? 'باب المدخل والإنترفون' : 'Porte & Interphone',
-      defaultLocation: lang === 'ar' ? 'بهو المدخل الرئيسي' : "Hall d'entrée principal",
-      icon: <DoorClosed className="w-4 h-4 text-emerald-600" />,
-    },
-    {
-      id: 'plomberie_evacuation',
-      label: lang === 'ar' ? 'السباكة والسطح' : 'Plomberie / Fuite',
-      defaultLocation: lang === 'ar' ? 'العمود المشترك / السطح' : 'Colonne montante / Terrasse',
-      icon: <Wrench className="w-4 h-4 text-cyan-600" />,
-    },
-    {
-      id: 'securite_gardiennage',
-      label: lang === 'ar' ? 'الأمن والنظافة' : 'Sécurité / Autre',
-      defaultLocation: lang === 'ar' ? 'الأجزاء المشتركة' : 'Parties communes',
-      icon: <ShieldCheck className="w-4 h-4 text-slate-500" />,
-    },
-  ];
+      {
+        id: 'ascenseur',
+        label: lang === 'ar' ? 'المصاعد' : 'Ascenseur',
+        defaultLocation: lang === 'ar' ? 'المصعد الأيسر (رقم 1)' : 'Ascenseur N°1 (Gauche)',
+        icon: <Layers className="w-4 h-4 text-amber-500" />,
+      },
+      {
+        id: 'surpresseur_eau',
+        label: lang === 'ar' ? 'المياه والضغط' : 'Eau & Surpresseur',
+        defaultLocation: lang === 'ar' ? 'الطابق السفلي — خزان المياه' : 'Sous-sol — Bâche à eau / Surpresseur',
+        icon: <Droplet className="w-4 h-4 text-sky-500" />,
+      },
+      {
+        id: 'electricite_eclairage',
+        label: lang === 'ar' ? 'الكهرباء والإنارة' : 'Électricité & Éclairage',
+        defaultLocation: lang === 'ar' ? 'إنارة الدرج / الطابق' : 'Éclairage palier / cage escalier',
+        icon: <Zap className="w-4 h-4 text-yellow-500" />,
+      },
+      {
+        id: 'porte_interphone',
+        label: lang === 'ar' ? 'باب المدخل والإنترفون' : 'Porte & Interphone',
+        defaultLocation: lang === 'ar' ? 'بهو المدخل الرئيسي' : "Hall d'entrée principal",
+        icon: <DoorClosed className="w-4 h-4 text-emerald-600" />,
+      },
+      {
+        id: 'plomberie_evacuation',
+        label: lang === 'ar' ? 'السباكة والسطح' : 'Plomberie / Fuite',
+        defaultLocation: lang === 'ar' ? 'العمود المشترك / السطح' : 'Colonne montante / Terrasse',
+        icon: <Wrench className="w-4 h-4 text-cyan-600" />,
+      },
+      {
+        id: 'securite_gardiennage',
+        label: lang === 'ar' ? 'الأمن والنظافة' : 'Sécurité / Autre',
+        defaultLocation: lang === 'ar' ? 'الأجزاء المشتركة' : 'Parties communes',
+        icon: <ShieldCheck className="w-4 h-4 text-slate-500" />,
+      },
+    ];
 
   const handleSelectCategory = (catId: IncidentCategory, suggestedLoc: string) => {
     setCategory(catId);
@@ -134,14 +136,15 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
     const reportedBy = cleanName
       ? `${cleanName}${apartmentNumber ? ` (${apartmentNumber})` : ''}`
       : apartmentNumber
-      ? `${lang === 'ar' ? 'ساكن' : 'Résident'} (${apartmentNumber})`
-      : lang === 'ar'
-      ? 'ساكن بالعمارة'
-      : 'Résident du bâtiment';
+        ? `${lang === 'ar' ? 'ساكن' : 'Résident'} (${apartmentNumber})`
+        : lang === 'ar'
+          ? 'ساكن بالعمارة'
+          : 'Résident du bâtiment';
 
     setSubmitting(true);
     try {
       saveResidentIdentity(apartmentNumber, cleanName);
+      const selectedApt = apartments.find((a) => a.number === apartmentNumber);
       const created = await onSubmit({
         title: title.trim(),
         category,
@@ -150,7 +153,9 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
         priority,
         description: description.trim(),
         reportedBy,
+        apartmentId: selectedApt?.id,
         apartmentNumber: apartmentNumber || undefined,
+        pin: pin.trim() || undefined,
         photoUrl: photoUrl || undefined,
       });
       if (created) {
@@ -205,11 +210,10 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                     type="button"
                     key={cat.id}
                     onClick={() => handleSelectCategory(cat.id, cat.defaultLocation)}
-                    className={`p-2.5 rounded-xl border text-start flex items-center gap-2 transition-all cursor-pointer ${
-                      selected
+                    className={`p-2.5 rounded-xl border text-start flex items-center gap-2 transition-all cursor-pointer ${selected
                         ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-900 dark:text-emerald-200 font-bold ring-1 ring-emerald-500/40'
                         : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                    }`}
+                      }`}
                   >
                     {cat.icon}
                     <span className="truncate">{cat.label}</span>
@@ -246,11 +250,10 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                   type="button"
                   key={p.id}
                   onClick={() => setPriority(p.id)}
-                  className={`py-2 px-3 rounded-xl border font-bold text-center transition-all cursor-pointer ${
-                    priority === p.id
+                  className={`py-2 px-3 rounded-xl border font-bold text-center transition-all cursor-pointer ${priority === p.id
                       ? p.activeCls
                       : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
+                    }`}
                 >
                   {p.label}
                 </button>
@@ -332,8 +335,8 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
             </div>
           </div>
 
-          {/* Apartment Number (ONLY apt.number — zero PII) + Optional Name */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Apartment Number + Optional PIN + Optional Name */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
                 {lang === 'ar' ? 'رقم الشقة' : "Votre N° d'appartement"}
@@ -350,6 +353,21 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                {lang === 'ar' ? 'الرمز السري للشقة (PIN)' : 'Code PIN (optionnel)'}
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="•••• (4 chiffres)"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-center tracking-widest"
+              />
             </div>
 
             <div>
@@ -418,8 +436,8 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                       ? 'جاري ضغط الصورة...'
                       : 'Compression en cours...'
                     : lang === 'ar'
-                    ? 'التقاط أو إرفاق صورة للعطل'
-                    : 'Prendre / Joindre une photo de la panne'}
+                      ? 'التقاط أو إرفاق صورة للعطل'
+                      : 'Prendre / Joindre une photo de la panne'}
                 </span>
                 <input
                   type="file"
@@ -432,13 +450,13 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
             )}
           </div>
 
-          {/* Direct Chat Callout */}
+          {/* Direct Encrypted/Private Chat Callout */}
           <div className="p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 flex items-start gap-2.5 text-[11px] text-emerald-900 dark:text-emerald-200">
-            <MessageSquare className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             <span>
               {lang === 'ar'
-                ? 'بمجرد إرسال البلاغ، ستُفتح تلقائياً نافذة محادثة مباشرة (Chat) مع رئيس مكتب السانديك لمتابعة الإصلاح لحظة بلحظة.'
-                : 'Dès validation, un canal de discussion direct (Chat) avec le Président du Syndic s’ouvrira automatiquement pour suivre l’intervention.'}
+                ? '🔒 قناة محادثة سرية ومؤمّنة: لا يمكن لأي جار أو شخص آخر الاطلاع على رسائلك أو صورك — وحدك أنت ومكتب السانديك يمكنكما قراءة هذه المحادثة.'
+                : '🔒 Canal sécurisé & confidentiel : aucun voisin ni tiers ne peut voir vos messages, photos ou votre identité. Seuls vous (demandeur) et le Bureau du Syndic avez accès à cette discussion.'}
             </span>
           </div>
 
@@ -459,8 +477,8 @@ export const ReportIncidentModal: React.FC<ReportIncidentModalProps> = ({
                     ? 'جاري الإرسال...'
                     : 'Envoi en cours...'
                   : lang === 'ar'
-                  ? 'إرسال وفتح المحادثة'
-                  : 'Signaler & Ouvrir le Chat'}
+                    ? 'إرسال وفتح المحادثة'
+                    : 'Signaler & Ouvrir le Chat'}
               </span>
             </button>
           </div>
