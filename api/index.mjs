@@ -587,7 +587,7 @@ async function getRequestActor(sql, request, sessionSecret) {
 }
 
 async function listBuildings(sql) {
-  const rows = await sql`SELECT id, payload FROM gest_buildings ORDER BY updated_at ASC, id ASC`;
+  const rows = await sql`SELECT id, payload FROM gest_buildings ORDER BY CASE WHEN id = 'bldg-e36' THEN 0 ELSE 1 END, id ASC`;
   return rows.map((r) => {
     const b = parsePayload(r.payload)?.building || {};
     return {
@@ -601,7 +601,7 @@ async function listBuildings(sql) {
 }
 
 async function getDefaultBuildingId(sql) {
-  const rows = await sql`SELECT id FROM gest_buildings ORDER BY updated_at ASC, id ASC LIMIT 1`;
+  const rows = await sql`SELECT id FROM gest_buildings ORDER BY CASE WHEN id = 'bldg-e36' THEN 0 ELSE 1 END, id ASC LIMIT 1`;
   return rows[0]?.id || 'bldg-e36';
 }
 
