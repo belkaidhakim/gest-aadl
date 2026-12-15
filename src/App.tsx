@@ -219,6 +219,8 @@ const AppShell: React.FC = () => {
           <BuildingMatrixPage
             onRecordPaymentForApt={(apt) => handleOpenNewPayment(apt)}
             onViewReceipt={(p) => setReceiptPayment(p)}
+            onEditPayment={canManageFinance(role) ? handleOpenEditPayment : undefined}
+            onDeletePayment={canManageFinance(role) ? handleDeletePayment : undefined}
             onOpenQuitus={(apt) => setQuitusApt(apt)}
           />
         );
@@ -236,7 +238,7 @@ const AppShell: React.FC = () => {
       case 'incidents':
         return <MaintenancePage />;
       case 'treasury':
-        return <TreasuryPage onPrintFinancialReport={() => window.print()} />;
+        return <TreasuryPage />;
       case 'notices':
         return (
           <GovernancePage
@@ -352,6 +354,7 @@ const AppShell: React.FC = () => {
         minutes={printMinutes}
         houseRules={printRules}
         apartments={data.apartments}
+        payments={data.payments}
         building={data.building}
         vendors={data.vendors}
         onClose={() => {

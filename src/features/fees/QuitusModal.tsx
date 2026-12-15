@@ -10,6 +10,7 @@ import {
 } from '../../utils/helpers';
 import { useI18n } from '../../i18n';
 import { useToast } from '../../components/ui/ToastProvider';
+import { PrintModalShell, triggerPrintWithTitle } from '../../components/ui/PrintModalShell';
 
 interface QuitusModalProps {
   apartment: Apartment | null;
@@ -29,7 +30,10 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
 
   if (!apartment) return null;
 
-  const aptPayments = payments.filter((p) => p.apartmentId === apartment.id);
+  const aptPayments = [...payments]
+    .filter((p) => p.apartmentId === apartment.id)
+    .sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
+
   const activeYears = getDynamicYears(payments).filter(
     (y) => Number(y) >= 2025 && Number(y) <= new Date().getFullYear()
   );
@@ -47,7 +51,11 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
   const totalPaidAllTime = aptPayments.reduce((s, p) => s + p.amountDZD, 0);
   const isClear = totalRemaining === 0;
   const todayIso = new Date().toISOString().slice(0, 10);
-  const docNumber = `QTS-${new Date().getFullYear()}-${apartment.number}`;
+  const docNumber = `QTS-${new Date().getFullYear()}-${apartment.number.replace(/\s+/g, '')}`;
+
+  const handlePrint = () => {
+    triggerPrintWithTitle(`Quitus_${apartment.number}_${building.buildingNumber}_${todayIso}`);
+  };
 
   const handleShareWhatsApp = () => {
     const text = [
@@ -70,128 +78,168 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto print:static print:bg-transparent print:p-0 print:block">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 my-8 print:border-none print:shadow-none print:p-0 print:my-0 print:max-w-none">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 no-print">
-          <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-emerald-600" />
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {lang === 'ar' ? 'شهادة براءة الذمة (Quitus A4)' : 'Attestation de Quitus Syndic (A4)'}
-            </h3>
+    <PrintModalShell open={Boolean(apartment)} onClose={onClose} maxWidthClass="max-w-3xl">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 no-print">
+        <div className="flex items-center gap-2">
+          <Award className="w-5 h-5 text-emerald-600" />
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            {lang === 'ar' ? 'شهادة براءة الذمة (Quitus A4)' : 'Attestation de Quitus Syndic (A4)'}
+          </h3>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleShareWhatsApp}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 rounded-lg border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>WhatsApp</span>
+          </button>
+          <button
+            onClick={handlePrint}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>{t('printA4')} / PDF</span>
+          </button>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="p-6 sm:p-8 bg-white text-slate-900 border border-slate-300 rounded-xl print-card space-y-5 text-xs sm:text-sm font-sans">
+        {/* Official Header */}
+        <div className="border-b-2 border-slate-900 pb-4 flex justify-between items-start gap-4">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              {t('republicHeader')}
+            </p>
+            <h2 className="text-lg font-black tracking-tight text-slate-900 mt-1">
+              {t('syndicOfficialHeader')}
+            </h2>
+            <p className="text-xs text-slate-700 font-semibold">
+              {building.residenceName} — {building.buildingNumber} ({building.wilaya})
+            </p>
+            <p className="text-[11px] text-slate-500">{building.gestImmoAgency}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleShareWhatsApp}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 rounded-lg border border-emerald-200 dark:border-emerald-800 cursor-pointer"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>WhatsApp</span>
-            </button>
-            <button
-              onClick={() => window.print()}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              <span>{t('printA4')}</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          <div className="text-end">
+            <span className="inline-block px-3 py-1 bg-slate-100 text-slate-900 font-mono font-bold text-xs rounded border border-slate-300">
+              {docNumber}
+            </span>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Délivré le <strong>{formatDateFr(todayIso, lang)}</strong>
+            </p>
           </div>
         </div>
 
-        <div className="p-8 bg-white text-slate-900 border border-slate-300 rounded-xl print-card print:border-none print:p-0 space-y-6 text-xs sm:text-sm font-sans">
-          {/* Official Header */}
-          <div className="border-b-2 border-slate-900 pb-4 flex justify-between items-start gap-4">
+        <div
+          className={`p-3.5 rounded-xl text-center border ${
+            isClear ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
+          }`}
+        >
+          <h3
+            className={`text-sm sm:text-base font-black uppercase tracking-widest ${
+              isClear ? 'text-emerald-950' : 'text-amber-950'
+            }`}
+          >
+            {isClear
+              ? 'ATTESTATION DE QUITUS DE CHARGES DE COPROPRIÉTÉ'
+              : 'RELEVÉ DE SITUATION DE CHARGES DE COPROPRIÉTÉ'}
+          </h3>
+          <p className="text-[11px] text-slate-600 mt-0.5">
+            Document officiel valable pour dossier de cession, location ou régularisation AADL / Gest-Immo
+          </p>
+        </div>
+
+        <div className="space-y-3 leading-relaxed text-slate-800">
+          <p>
+            Je soussigné, <strong>{building.syndicPresident}</strong>, agissant en qualité de Président du Comité
+            Syndical des Copropriétaires du bâtiment <strong>{building.buildingNumber}</strong> ({building.residenceName},{' '}
+            {building.wilaya}), atteste par la présente que le logement désigné ci-dessous :
+          </p>
+
+          <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                {t('republicHeader')}
-              </p>
-              <h2 className="text-lg font-black tracking-tight text-slate-900 mt-1">
-                {t('syndicOfficialHeader')}
-              </h2>
-              <p className="text-xs text-slate-600 font-medium">
-                {building.residenceName} — {building.buildingNumber} ({building.wilaya})
-              </p>
+              <span className="text-slate-500 block">Désignation du logement :</span>
+              <strong className="text-sm text-slate-900">
+                Porte {apartment.number} ({apartment.type} · {apartment.surfaceM2} m² ·{' '}
+                {apartment.floor === 0 ? 'RDC' : `Étage ${apartment.floor}`})
+              </strong>
             </div>
-            <div className="text-end">
-              <span className="inline-block px-3 py-1 bg-slate-100 text-slate-900 font-mono font-bold text-xs rounded border border-slate-300">
-                {docNumber}
+            <div>
+              <span className="text-slate-500 block">Copropriétaire titulaire :</span>
+              <strong className="text-sm text-slate-900">{apartment.resident.name}</strong>
+              {apartment.resident.aadlFolderNumber && (
+                <span className="block font-mono text-[11px] text-slate-600">
+                  Dossier AADL : {apartment.resident.aadlFolderNumber}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {isClear ? (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 flex items-center gap-2.5 text-emerald-950 font-semibold text-xs">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <span>
+                Est entièrement <strong>À JOUR (LIBRE DE TOUTE DETTE DE COPROPRIÉTÉ)</strong> vis-à-vis de la
+                trésorerie du Syndic à la date du {formatDateFr(todayIso, lang)}.
               </span>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Délivré le <strong>{formatDateFr(todayIso, lang)}</strong>
-              </p>
             </div>
-          </div>
-
-          <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl text-center">
-            <h3 className="text-sm sm:text-base font-black uppercase tracking-widest text-emerald-950">
-              {isClear
-                ? 'ATTESTATION DE QUITUS DE CHARGES DE COPROPRIÉTÉ'
-                : 'RELEVÉ DE SITUATION DE CHARGES DE COPROPRIÉTÉ'}
-            </h3>
-            <p className="text-[11px] text-emerald-800 mt-0.5">
-              Document officiel valable pour dossier de vente, location ou régularisation AADL / Gest-Immo
-            </p>
-          </div>
-
-          <div className="space-y-3 leading-relaxed text-slate-800">
-            <p>
-              Je soussigné, <strong>{building.syndicPresident}</strong>, agissant en qualité de Président du Comité
-              Syndical des Copropriétaires du bâtiment <strong>{building.buildingNumber}</strong> ({building.residenceName},{' '}
-              {building.wilaya}), atteste par la présente que le logement désigné ci-dessous :
-            </p>
-
-            <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-              <div>
-                <span className="text-slate-500 block">Logement :</span>
-                <strong className="text-sm text-slate-900">
-                  Porte {apartment.number} ({apartment.type} · {apartment.surfaceM2} m² ·{' '}
-                  {apartment.floor === 0 ? 'RDC' : `Étage ${apartment.floor}`})
-                </strong>
-              </div>
-              <div>
-                <span className="text-slate-500 block">Copropriétaire titulaire :</span>
-                <strong className="text-sm text-slate-900">{apartment.resident.name}</strong>
-                {apartment.resident.aadlFolderNumber && (
-                  <span className="block font-mono text-[11px] text-slate-600">
-                    Dossier AADL : {apartment.resident.aadlFolderNumber}
-                  </span>
-                )}
-              </div>
+          ) : (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center gap-2.5 text-amber-950 font-semibold text-xs">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>
+                Présente un solde restant à régulariser de <strong>{formatDZD(totalRemaining, lang)}</strong> sur les
+                exercices arrêtés à ce jour.
+              </span>
             </div>
+          )}
+        </div>
 
-            {isClear ? (
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300 flex items-center gap-2.5 text-emerald-950 font-semibold">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                <span>
-                  Est entièrement <strong>À JOUR (LIBRE DE TOUTE DETTE)</strong> vis-à-vis de la trésorerie du Syndic
-                  à la date du {formatDateFr(todayIso, lang)}.
-                </span>
-              </div>
-            ) : (
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center gap-2.5 text-amber-950 font-semibold">
-                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-                <span>
-                  Présente un solde restant à régulariser de <strong>{formatDZD(totalRemaining, lang)}</strong> sur les
-                  exercices en cours.
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Summary Table */}
-          <div className="space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Détail des exercices & quittances enregistrées ({aptPayments.length})
+        {/* Summary by Exercise */}
+        {yearBalances.length > 0 && (
+          <div className="space-y-1.5">
+            <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+              I. Situation par exercice
             </h4>
-            <table className="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
-              <thead className="bg-slate-100 text-slate-700">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              {yearBalances.map((yb) => (
+                <div key={yb.year} className="p-2.5 rounded-lg border border-slate-200 bg-slate-50 flex justify-between items-center">
+                  <div>
+                    <span className="font-bold text-slate-900 block">Exercice {yb.year}</span>
+                    <span className="text-[11px] text-slate-500 font-mono">
+                      Versé : {formatDZD(yb.paid, lang)}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono ${
+                      yb.remaining === 0
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {yb.remaining === 0 ? 'Soldé ✓' : `Dû : ${formatDZD(yb.remaining, lang)}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Complete Receipts Table */}
+        <div className="space-y-1.5">
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+            II. Historique intégral des quittances délivrées ({aptPayments.length})
+          </h4>
+          <div className="border border-slate-300 rounded-lg overflow-hidden">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-100 text-slate-700 border-b border-slate-300">
                 <tr>
-                  <th className="py-2 px-3 text-start">Période / Quittance</th>
+                  <th className="py-2 px-3 text-start">N° Quittance</th>
+                  <th className="py-2 px-3 text-start">Exercice / Période</th>
                   <th className="py-2 px-3 text-start">Date & Mode</th>
                   <th className="py-2 px-3 text-end">Montant réglé</th>
                 </tr>
@@ -199,16 +247,15 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
               <tbody className="divide-y divide-slate-200">
                 {aptPayments.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="py-3 px-3 text-center text-slate-400">
+                    <td colSpan={4} className="py-3 px-3 text-center text-slate-400">
                       Aucun versement enregistré
                     </td>
                   </tr>
                 ) : (
-                  aptPayments.slice(0, 8).map((p) => (
+                  aptPayments.map((p) => (
                     <tr key={p.id}>
-                      <td className="py-1.5 px-3 font-medium">
-                        {formatMonthName(p.month, lang)} · <span className="font-mono">{p.receiptNumber}</span>
-                      </td>
+                      <td className="py-1.5 px-3 font-mono font-bold">{p.receiptNumber}</td>
+                      <td className="py-1.5 px-3">{formatMonthName(p.month, lang)}</td>
                       <td className="py-1.5 px-3 text-slate-600">
                         {formatDateFr(p.paymentDate.slice(0, 10), lang)} ({p.paymentMethod})
                       </td>
@@ -217,30 +264,45 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
                   ))
                 )}
               </tbody>
+              {aptPayments.length > 0 && (
+                <tfoot className="bg-slate-100 border-t border-slate-300 font-bold">
+                  <tr>
+                    <td colSpan={3} className="py-2 px-3 uppercase text-[11px]">
+                      Total cumulé versé par le logement
+                    </td>
+                    <td className="py-2 px-3 text-end font-mono text-emerald-800">
+                      {formatDZD(totalPaidAllTime, lang)}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
+        </div>
 
-          <div className="pt-6 grid grid-cols-2 gap-8 items-end text-xs">
-            <div>
-              <p className="text-slate-600 text-[11px]">
-                La présente attestation est délivrée à l’intéressé(e) pour servir et valoir ce que de droit.
-              </p>
-              <p className="text-[10px] text-slate-400 mt-2 font-mono">
-                Réf : {docNumber} · Généré via Gest-AADL
-              </p>
-            </div>
+        {/* Dual Signatures */}
+        <div className="pt-4 grid grid-cols-2 gap-6 items-end text-xs print-avoid-break">
+          <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+            <span className="text-[10px] font-bold uppercase text-slate-500">
+              Visa Trésorier du Syndic
+            </span>
+            <span className="font-bold text-slate-900">{building.committee?.treasurer || '—'}</span>
+          </div>
 
-            <div className="text-center border border-dashed border-slate-300 rounded p-4 h-32 flex flex-col justify-between">
-              <span className="text-[11px] font-bold uppercase text-slate-500">{t('stampAndSignature')}</span>
-              <div className="text-xs font-semibold text-slate-800">
-                {building.syndicPresident}
-                <br />
-                <span className="text-[10px] text-slate-500">{t('syndicPresidentRole')}</span>
-              </div>
+          <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+            <span className="text-[10px] font-bold uppercase text-slate-500">{t('stampAndSignature')}</span>
+            <div className="text-xs font-bold text-slate-900">
+              {building.syndicPresident}
+              <span className="block text-[10px] font-normal text-slate-500">{t('syndicPresidentRole')}</span>
             </div>
           </div>
         </div>
+
+        <p className="text-[10px] text-slate-400 text-center font-mono pt-1">
+          {t('madeAt')} {building.wilaya}, {t('onDate')} {formatDateFr(todayIso, lang)} · Réf : {docNumber} · Tél Syndic :{' '}
+          {building.syndicPhone || '—'}
+        </p>
       </div>
-    </div>
+    </PrintModalShell>
   );
 };

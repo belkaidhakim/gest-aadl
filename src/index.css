@@ -34,20 +34,67 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 11mm;
+  }
+
+  html,
   body {
     background: #ffffff !important;
-    color: #000000 !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
+
+  /* When a print edition modal is open, hide the entire background app so ONLY the A4 sheet prints */
+  body.has-print-portal > #root {
+    display: none !important;
+  }
+
+  body.has-print-portal > .print-portal-root {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
   .no-print {
     display: none !important;
   }
+
   .print-only {
     display: block !important;
   }
+
   .print-card {
-    border: 1px solid #000000 !important;
+    border: 1px solid #cbd5e1 !important;
     box-shadow: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+
+  tr,
+  .print-avoid-break {
     break-inside: avoid;
+    page-break-inside: avoid;
   }
 }
 

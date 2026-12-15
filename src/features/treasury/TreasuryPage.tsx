@@ -26,6 +26,7 @@ import {
   Zap,
   Layers,
   Droplet,
+  Copy,
   X,
 } from 'lucide-react';
 import {
@@ -347,6 +348,21 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
   const handleTransfer = async (outTx: Transaction, inTx: Transaction) => {
     await addTransaction(outTx);
     await addTransaction(inTx);
+  };
+
+  const handleDuplicateTx = (tx: Transaction) => {
+    setSelectedTx(null);
+    setEditingTx(null);
+    setTxPreset({
+      type: tx.type,
+      fund: tx.fund || 'courant',
+      category: tx.category,
+      amountDZD: tx.amountDZD,
+      description: tx.description,
+      paymentMethod: tx.paymentMethod,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    setIsNewTxModalOpen(true);
   };
 
   const handleDeleteTx = async (tx: Transaction) => {
@@ -866,6 +882,17 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                         </span>
                         {canEdit && (
                           <div className="flex items-center gap-1.5 no-print">
+                            {!isCarryOver && (
+                              <button
+                                type="button"
+                                onClick={() => handleDuplicateTx(tx)}
+                                title={lang === 'ar' ? 'تكرار العملية بتاريخ اليوم' : "Dupliquer à la date d'aujourd'hui"}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
+                              >
+                                <Copy className="w-3 h-3" />
+                                <span className="hidden xl:inline">{lang === 'ar' ? 'تكرار' : 'Dupliquer'}</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => setEditingTx(tx)}
@@ -1176,6 +1203,16 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                             }}
                           >
                             <div className="inline-flex items-center gap-1">
+                              {!isTransfer && !tx.id.startsWith('tx-rec-') && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDuplicateTx(tx)}
+                                  className="p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                                  title={lang === 'ar' ? 'تكرار العملية' : "Dupliquer à la date d'aujourd'hui"}
+                                >
+                                  <Copy className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => setEditingTx(tx)}
@@ -1584,7 +1621,15 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
             )}
 
             {canEdit && (
-              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="pt-4 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDuplicateTx(selectedTx)}
+                  className="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'تكرار' : 'Dupliquer'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1594,7 +1639,7 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                   className="w-full py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60 font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Edit3 className="w-4 h-4" />
-                  <span>{lang === 'ar' ? 'تعديل هذه العملية' : 'Modifier cette opération'}</span>
+                  <span>{t('edit')}</span>
                 </button>
                 <button
                   type="button"
@@ -1602,7 +1647,7 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                   className="w-full py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/60 font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>{lang === 'ar' ? 'حذف هذه العملية' : 'Supprimer cette opération'}</span>
+                  <span>{lang === 'ar' ? 'حذف' : 'Supprimer'}</span>
                 </button>
               </div>
             )}

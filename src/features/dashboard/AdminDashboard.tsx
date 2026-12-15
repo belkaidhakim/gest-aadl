@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { PaymentRecord } from '../../types';
 import { HallQrPosterModal } from '../../components/HallQrPosterModal';
+import { PrintModalShell, triggerPrintWithTitle } from '../../components/ui/PrintModalShell';
 import {
   formatDZD,
   formatDateFr,
@@ -1129,133 +1130,177 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* Modal 3: One-click Management Summary PDF / Hall Export */}
-      {isSummaryPdfOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto print:static print:bg-transparent print:p-0 print:block">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full p-6 shadow-2xl space-y-5 my-8 print:border-none print:shadow-none print:p-0 print:my-0 print:max-w-none">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 no-print">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-600" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'ar' ? 'ملخص التسيير المالي والتقني (PDF)' : 'Bilan de Gestion Synthétique (PDF / WhatsApp)'}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(buildManagementSummaryText());
-                    toast.success(lang === 'ar' ? 'تم نسخ التقرير لواتساب' : 'Synthèse copiée pour WhatsApp');
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 rounded-lg border border-emerald-200 dark:border-emerald-800 cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>{lang === 'ar' ? 'نسخ نص واتساب' : 'Copier WhatsApp'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>{t('printA4')} / PDF</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsSummaryPdfOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+      <PrintModalShell
+        open={isSummaryPdfOpen}
+        onClose={() => setIsSummaryPdfOpen(false)}
+        maxWidthClass="max-w-3xl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 no-print">
+          <div className="flex items-center gap-2">
+            <FileText className="w-5 h-5 text-emerald-600" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              {lang === 'ar' ? 'ملخص التسيير المالي والتقني (PDF)' : 'Bilan de Gestion Synthétique (PDF / WhatsApp)'}
+            </h3>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard.writeText(buildManagementSummaryText());
+                toast.success(lang === 'ar' ? 'تم نسخ التقرير لواتساب' : 'Synthèse copiée pour WhatsApp');
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 rounded-lg border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{lang === 'ar' ? 'نسخ نص واتساب' : 'Copier WhatsApp'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                triggerPrintWithTitle(`Bilan_Gestion_${data.building.buildingNumber}_${currentMonth}`)
+              }
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>{t('printA4')} / PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsSummaryPdfOpen(false)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-6 sm:p-8 bg-white text-slate-900 border border-slate-300 rounded-xl print-card space-y-5 text-xs">
+          <div className="border-b-2 border-slate-900 pb-4 flex justify-between items-start gap-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('republicHeader')}</p>
+              <h2 className="text-lg font-black text-slate-900 mt-0.5">{t('syndicOfficialHeader')}</h2>
+              <p className="text-sm font-bold text-slate-700">
+                {data.building.buildingNumber} — {data.building.residenceName}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {data.building.wilaya} · {data.building.gestImmoAgency}
+              </p>
+            </div>
+            <div className="text-end font-mono text-[11px] text-slate-600">
+              <div className="font-bold text-slate-900">{formatMonthName(currentMonth, lang)}</div>
+              <div>{formatDateFr(new Date().toISOString(), lang)}</div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 print-avoid-break">
+            <div className="p-3.5 rounded border border-slate-300 bg-slate-50">
+              <span className="text-[10px] font-bold uppercase text-slate-500 block">Recouvrement</span>
+              <strong className="text-base font-mono font-black text-emerald-700 block mt-0.5">
+                {formatDZD(currentMonthCollected, 'fr')} ({collectionRate}%)
+              </strong>
+              <span className="text-[11px] text-slate-600">
+                {paidApartmentsCount}/{occupiedApartments} payés · {unpaidZeroCount} impayés
+              </span>
+            </div>
+            <div className="p-3.5 rounded border border-slate-300 bg-slate-50">
+              <span className="text-[10px] font-bold uppercase text-slate-500 block">Solde Caisse Net</span>
+              <strong className="text-base font-mono font-black text-slate-900 block mt-0.5">
+                {formatDZD(netTreasuryBalance, 'fr')}
+              </strong>
+              <span className="text-[11px] text-slate-600 block">
+                Recettes +{formatDZD(totalIncomes, 'fr')} · Dépenses -{formatDZD(operatingExpenses, 'fr')}
+              </span>
+              {carryOverNet !== 0 && (
+                <span className="text-[10px] text-amber-800 font-semibold block">
+                  Report antérieur : {formatDZD(carryOverNet, 'fr')}
+                </span>
+              )}
+            </div>
+            <div className="p-3.5 rounded border border-slate-300 bg-slate-50">
+              <span className="text-[10px] font-bold uppercase text-slate-500 block">État Technique</span>
+              <strong className="text-base font-mono font-black text-slate-900 block mt-0.5">
+                Asc. {operationalElevators}/{totalElevators} OK
+              </strong>
+              <span className="text-[11px] text-slate-600">
+                {openIncidents.length} panne(s) en cours · Surpresseur {openWaterIncidents.length > 0 ? 'en alerte' : 'OK'}
+              </span>
+            </div>
+          </div>
+
+          {expenseSlices.length > 0 && (
+            <div className="space-y-2 print-avoid-break">
+              <h4 className="font-bold uppercase tracking-wider text-slate-800 border-b border-slate-300 pb-1">
+                Répartition des Dépenses d'Exploitation — Total : {formatDZD(operatingExpenses, 'fr')}
+              </h4>
+              <div className="border border-slate-300 rounded overflow-hidden">
+                <table className="w-full text-start text-[11px]">
+                  <thead className="bg-slate-100 border-b border-slate-300 font-bold">
+                    <tr>
+                      <th className="py-1.5 px-3">Poste de dépense</th>
+                      <th className="py-1.5 px-3 text-end">Part</th>
+                      <th className="py-1.5 px-3 text-end">Montant</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {expenseSlices.map((sl) => (
+                      <tr key={sl.label}>
+                        <td className="py-1.5 px-3 font-medium">{sl.label}</td>
+                        <td className="py-1.5 px-3 text-end font-mono text-slate-500">
+                          {operatingExpenses > 0 ? Math.round((sl.value / operatingExpenses) * 100) : 0}%
+                        </td>
+                        <td className="py-1.5 px-3 text-end font-mono font-bold">
+                          {formatDZD(sl.value, 'fr')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
+          )}
 
-            <div className="p-6 sm:p-8 bg-white text-slate-900 border border-slate-300 rounded-xl print-card print:border-none print:p-0 space-y-5 text-xs">
-              <div className="border-b-2 border-slate-900 pb-4 flex justify-between items-start gap-4">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{t('republicHeader')}</p>
-                  <h2 className="text-lg font-black text-slate-900 mt-0.5">{t('syndicOfficialHeader')}</h2>
-                  <p className="text-sm font-bold text-slate-700">
-                    {data.building.buildingNumber} — {data.building.residenceName}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {data.building.wilaya} · {data.building.gestImmoAgency}
-                  </p>
-                </div>
-                <div className="text-end font-mono text-[11px] text-slate-600">
-                  <div className="font-bold text-slate-900">{formatMonthName(currentMonth, lang)}</div>
-                  <div>{formatDateFr(new Date().toISOString(), lang)}</div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3.5 rounded border border-slate-300 bg-slate-50">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Recouvrement</span>
-                  <strong className="text-base font-mono font-black text-emerald-700 block mt-0.5">
-                    {formatDZD(currentMonthCollected, 'fr')} ({collectionRate}%)
-                  </strong>
-                  <span className="text-[11px] text-slate-600">
-                    {paidApartmentsCount}/{occupiedApartments} payés · {unpaidZeroCount} impayés
-                  </span>
-                </div>
-                <div className="p-3.5 rounded border border-slate-300 bg-slate-50">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Solde Caisse Net</span>
-                  <strong className="text-base font-mono font-black text-slate-900 block mt-0.5">
-                    {formatDZD(netTreasuryBalance, 'fr')}
-                  </strong>
-                  <span className="text-[11px] text-slate-600 block">
-                    Recettes +{formatDZD(totalIncomes, 'fr')} · Dépenses -{formatDZD(operatingExpenses, 'fr')}
-                  </span>
-                  {carryOverNet !== 0 && (
-                    <span className="text-[10px] text-amber-800 font-semibold block">
-                      Report 2025 : {formatDZD(carryOverNet, 'fr')}
+          {dueApartments.length > 0 && (
+            <div className="space-y-2 print-avoid-break">
+              <h4 className="font-bold uppercase tracking-wider text-slate-800 border-b border-slate-300 pb-1">
+                Logements restant à régulariser ({dueApartments.length}) — Total dû :{' '}
+                {formatDZD(totalRemainingDue, 'fr')}
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                {dueApartments.map(({ apt, paidAmt, remainingAmt }) => (
+                  <div
+                    key={apt.id}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded border border-slate-200 bg-slate-50"
+                  >
+                    <span>
+                      <strong>{apt.number}</strong> ({apt.resident.name})
                     </span>
-                  )}
-                </div>
-                <div className="p-3.5 rounded border border-slate-300 bg-slate-50">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">État Technique</span>
-                  <strong className="text-base font-mono font-black text-slate-900 block mt-0.5">
-                    Asc. {operationalElevators}/{totalElevators} OK
-                  </strong>
-                  <span className="text-[11px] text-slate-600">
-                    {openIncidents.length} panne(s) en cours · Surpresseur {openWaterIncidents.length > 0 ? 'en alerte' : 'OK'}
-                  </span>
-                </div>
-              </div>
-
-              {dueApartments.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="font-bold uppercase tracking-wider text-slate-800 border-b border-slate-300 pb-1">
-                    Logements restant à régulariser ({dueApartments.length}) — Total dû :{' '}
-                    {formatDZD(totalRemainingDue, 'fr')}
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                    {dueApartments.map(({ apt, paidAmt, remainingAmt }) => (
-                      <div
-                        key={apt.id}
-                        className="flex items-center justify-between px-2.5 py-1.5 rounded border border-slate-200 bg-slate-50"
-                      >
-                        <span>
-                          <strong>{apt.number}</strong> ({apt.resident.name})
-                        </span>
-                        <span className="font-mono font-bold text-rose-700 whitespace-nowrap">
-                          {paidAmt === 0
-                            ? formatDZD(remainingAmt, 'fr')
-                            : `Reste ${formatDZD(remainingAmt, 'fr')}`}
-                        </span>
-                      </div>
-                    ))}
+                    <span className="font-mono font-bold text-rose-700 whitespace-nowrap">
+                      {paidAmt === 0
+                        ? formatDZD(remainingAmt, 'fr')
+                        : `Reste ${formatDZD(remainingAmt, 'fr')}`}
+                    </span>
                   </div>
-                </div>
-              )}
-
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500">
-                <span>Document affiché dans le hall du {data.building.buildingNumber} pour transparence de gestion.</span>
-                <span className="font-bold text-slate-800">{data.building.syndicPresident}</span>
+                ))}
               </div>
+            </div>
+          )}
+
+          <div className="pt-4 border-t border-slate-200 grid grid-cols-3 gap-4 text-[11px] print-avoid-break">
+            <div className="text-center border border-dashed border-slate-300 rounded p-2.5 h-20 flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Le Trésorier</span>
+              <span className="font-bold text-slate-900">{data.building.committee?.treasurer || '—'}</span>
+            </div>
+            <div className="text-center border border-dashed border-slate-300 rounded p-2.5 h-20 flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Resp. Technique</span>
+              <span className="font-bold text-slate-900">{data.building.committee?.technicalLead || '—'}</span>
+            </div>
+            <div className="text-center border border-dashed border-slate-300 rounded p-2.5 h-20 flex flex-col justify-between">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Le Président</span>
+              <span className="font-bold text-slate-900">{data.building.syndicPresident}</span>
             </div>
           </div>
         </div>
-      )}
+      </PrintModalShell>
       {isHallQrOpen && (
         <HallQrPosterModal building={data.building} onClose={() => setIsHallQrOpen(false)} />
       )}

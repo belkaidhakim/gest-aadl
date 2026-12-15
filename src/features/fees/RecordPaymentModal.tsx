@@ -35,6 +35,14 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       : data.apartments[0]?.id || '';
   const [selectedAptId, setSelectedAptId] = useState<string>(initialAptId);
   const [month, setMonth] = useState<string>(editingPayment ? editingPayment.month : currentMonth);
+  const [paymentDate, setPaymentDate] = useState<string>(
+    editingPayment
+      ? (editingPayment.paymentDate || new Date().toISOString()).slice(0, 10)
+      : new Date().toISOString().slice(0, 10)
+  );
+  const [customReceiptNumber, setCustomReceiptNumber] = useState<string>(
+    editingPayment ? editingPayment.receiptNumber : ''
+  );
   const [amount, setAmount] = useState<number>(() => {
     if (editingPayment) return editingPayment.amountDZD;
     const alreadyPaid = data.payments
@@ -59,6 +67,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
     (p) => p.id !== editingPayment?.id && p.apartmentId === selectedAptId && p.month === month
   );
   const existingTotalForPeriod = existingPaymentsForPeriod.reduce((sum, p) => sum + p.amountDZD, 0);
+  const standardFee = data.building.standardMonthlyFeeDZD;
+  const remainingForPeriod = Math.max(0, standardFee - existingTotalForPeriod);
 
   useEffect(() => {
     if (editingPayment && selectedAptId === editingPayment.apartmentId && month === editingPayment.month) {
@@ -76,16 +86,20 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
     e.preventDefault();
     if (!selectedApt || amount <= 0) return;
 
+    const isoDate = paymentDate ? `${paymentDate}T10:00:00.000Z` : new Date().toISOString();
+
     if (editingPayment) {
       const updatedPayment: PaymentRecord = {
         ...editingPayment,
+        receiptNumber: customReceiptNumber.trim() || editingPayment.receiptNumber,
         apartmentId: selectedApt.id,
         apartmentNumber: selectedApt.number,
         residentName: selectedApt.resident.name,
         month,
         amountDZD: Number(amount),
+        paymentDate: isoDate,
         paymentMethod: method,
-        collectedBy,
+        collectedBy: collectedBy.trim() || data.building.syndicPresident,
         notes,
       };
       onSavePayment(updatedPayment, printDirectly);
@@ -101,7 +115,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       return max;
     }, 0);
     const seq = String(maxSeq + 1).padStart(3, '0');
-    const receiptNumber = `${prefix}${seq}`;
+    const receiptNumber = customReceiptNumber.trim() || `${prefix}${seq}`;
 
     const newPayment: PaymentRecord = {
       id: `pay-${month}-${Date.now()}`,
@@ -111,9 +125,9 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       residentName: selectedApt.resident.name,
       month,
       amountDZD: Number(amount),
-      paymentDate: new Date().toISOString(),
+      paymentDate: isoDate,
       paymentMethod: method,
-      collectedBy,
+      collectedBy: collectedBy.trim() || data.building.syndicPresident,
       notes,
     };
 
@@ -129,9 +143,35 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
     ? [editingPayment.month, ...presetMonths]
     : presetMonths;
 
+  const bureauCollectors = Array.from(
+    new Set(
+      [
+        data.building.syndicPresident,
+        data.building.committee?.treasurer,
+        data.building.committee?.technicalLead,
+      ]
+        .map((n) => (n || '').trim())
+        .filter(Boolean)
+    )
+  );
+
+  const dynamicPresets = Array.from(
+    new Set(
+      [
+        ...(remainingForPeriod > 0 ? [remainingForPeriod] : []),
+        ...(standardFee > 0 ? [standardFee, Math.round(standardFee / 2)] : []),
+        1000,
+        2000,
+        3000,
+        4000,
+        5000,
+      ].filter((v) => v > 0)
+    )
+  ).sort((a, b) => a - b);
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 no-print overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4 my-6">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2 flex-wrap">
             {editingPayment ? (
@@ -142,8 +182,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
               {editingPayment
                 ? lang === 'ar'
-                  ? 'تعديل الاشتراك'
-                  : 'Modifier la Cotisation'
+                  ? 'تعديل الاشتراك والوصل'
+                  : 'Modifier la Cotisation & Quittance'
                 : t('recordPaymentTitle')}
             </h3>
             {editingPayment && (
@@ -200,14 +240,15 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-start gap-2 text-[11px] text-amber-800 dark:text-amber-300">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
               <div>
-                <strong>{t('duplicateWarningTitle')}</strong> {existingPaymentsForPeriod.length} ·{' '}
+                <strong>{t('duplicateWarningTitle')}</strong> {existingPaymentsForPeriod.length} versement(s) sur{' '}
                 <strong>{formatMonthName(month, lang)}</strong> ({formatDZD(existingTotalForPeriod, lang)} —{' '}
-                {existingPaymentsForPeriod.map((p) => p.receiptNumber).join(', ')}).
+                {existingPaymentsForPeriod.map((p) => p.receiptNumber).join(', ')}). Reste dû :{' '}
+                <strong>{formatDZD(remainingForPeriod, lang)}</strong>.
               </div>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
                 {t('periodLabel')}
@@ -255,22 +296,56 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
-            {[1000, 2000, 3000, 4000, 5000].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setAmount(preset)}
-                className={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer transition-colors ${amount === preset
-                  ? 'bg-emerald-600 text-white font-bold'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+            {dynamicPresets.map((preset) => {
+              const isRemaining = remainingForPeriod > 0 && remainingForPeriod < standardFee && preset === remainingForPeriod;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setAmount(preset)}
+                  className={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer transition-colors ${
+                    amount === preset
+                      ? 'bg-emerald-600 text-white font-bold'
+                      : isRemaining
+                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-semibold'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
                   }`}
-              >
-                {formatDZD(preset, lang)}
-              </button>
-            ))}
+                >
+                  {isRemaining ? `Solde ${formatDZD(preset, lang)}` : formatDZD(preset, lang)}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                {lang === 'ar' ? 'تاريخ التحصيل' : "Date d'encaissement"}
+              </label>
+              <input
+                type="date"
+                required
+                value={paymentDate}
+                onChange={(e) => setPaymentDate(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
+                {lang === 'ar' ? 'رقم الوصل (تلقائي إذا تُرك فارغاً)' : 'N° Quittance (auto si vide)'}
+              </label>
+              <input
+                type="text"
+                value={customReceiptNumber}
+                onChange={(e) => setCustomReceiptNumber(e.target.value)}
+                placeholder={`REC-${month}-...`}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1">
                 {t('methodLabel')}
@@ -293,10 +368,16 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               </label>
               <input
                 type="text"
+                list="bureau-collectors-list"
                 value={collectedBy}
                 onChange={(e) => setCollectedBy(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
+              <datalist id="bureau-collectors-list">
+                {bureauCollectors.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
             </div>
           </div>
 
@@ -348,12 +429,13 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               </button>
               <button
                 type="submit"
-                className={`px-4 py-2 font-semibold text-white rounded-lg shadow-sm cursor-pointer ${editingPayment
-                  ? 'bg-amber-600 hover:bg-amber-700'
-                  : 'bg-emerald-600 hover:bg-emerald-700'
-                  }`}
+                className={`px-4 py-2 font-semibold text-white rounded-lg shadow-sm cursor-pointer ${
+                  editingPayment
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
               >
-                {editingPayment ? t('save') : t('validatePayment')} ({formatDZD(amount, lang)})
+                {editingPayment ? t('save') : t('validatePayment')}
               </button>
             </div>
           </div>

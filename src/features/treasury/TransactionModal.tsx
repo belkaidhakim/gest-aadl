@@ -379,6 +379,22 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 }
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold text-sm"
               />
+              <div className="flex items-center gap-1 flex-wrap mt-1.5">
+                {[500, 1000, 2500, 5000, 10000].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, amountDZD: preset }))}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer ${
+                      form.amountDZD === preset
+                        ? 'bg-emerald-600 text-white font-bold'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+                    }`}
+                  >
+                    {formatDZD(preset, lang)}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div>

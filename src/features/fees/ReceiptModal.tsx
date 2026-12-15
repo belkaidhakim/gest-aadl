@@ -1,5 +1,5 @@
-import React from 'react';
-import { Printer, Pencil, Trash2, X, CheckCircle2, Share2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Printer, Pencil, Trash2, X, CheckCircle2, Share2, Scissors, FileText } from 'lucide-react';
 import { Apartment, BuildingInfo, PaymentRecord } from '../../types';
 import {
   buildWhatsAppUrl,
@@ -11,6 +11,7 @@ import {
 } from '../../utils/helpers';
 import { useI18n } from '../../i18n';
 import { useToast } from '../../components/ui/ToastProvider';
+import { PrintModalShell, triggerPrintWithTitle } from '../../components/ui/PrintModalShell';
 
 interface ReceiptModalProps {
   payment: PaymentRecord | null;
@@ -33,18 +34,24 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const toast = useToast();
+  const [printLayout, setPrintLayout] = useState<'single' | 'dual_stub'>('single');
+
   if (!payment) return null;
 
+  const apt = apartments?.find((a) => a.id === payment.apartmentId);
+  const periodPayments = (allPayments || [payment]).filter(
+    (p) => p.apartmentId === payment.apartmentId && p.month === payment.month
+  );
+  const paidForPeriod = periodPayments.reduce((sum, p) => sum + p.amountDZD, 0);
+  const standardFee = building.standardMonthlyFeeDZD || 0;
+  const remaining = Math.max(0, standardFee - paidForPeriod);
+  const isSettled = remaining === 0;
+
   const handlePrint = () => {
-    window.print();
+    triggerPrintWithTitle(`Quittance_${payment.receiptNumber}_${payment.apartmentNumber}`);
   };
 
   const handleShareWhatsApp = () => {
-    const apt = apartments?.find((a) => a.id === payment.apartmentId);
-    const paidForPeriod = (allPayments || [payment])
-      .filter((p) => p.apartmentId === payment.apartmentId && p.month === payment.month)
-      .reduce((sum, p) => sum + p.amountDZD, 0);
-    const remaining = Math.max(0, building.standardMonthlyFeeDZD - paidForPeriod);
     const text = generateReceiptWhatsAppText(payment, building, remaining, lang);
     navigator.clipboard.writeText(text).catch(() => {});
     const directUrl = buildWhatsAppUrl(apt?.resident.phone, text);
@@ -58,186 +65,295 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const includedItems =
     lang === 'ar'
       ? [
-          '1. عقد الصيانة الوقائية للمصعدين',
+          '1. صيانة وإصلاح المصعدين والأجزاء الميكانيكية',
           '2. فاتورة كهرباء سونلغاز (إنارة السلالم والمضخات)',
           '3. صيانة وتنظيف خزان المياه ومجموعة الضغط (الطابق السفلي)',
-          '4. عامل النظافة وتنظيف الطوابق ومدخل العمارة',
+          '4. النظافة الدورية للطوابق ومدخل العمارة والمستلزمات',
         ]
       : [
-          '1. Contrat de maintenance préventive des 2 ascenseurs (OTIS/Sigma)',
-          "2. Facture électricité Sonelgaz (éclairage cages d'escalier et pompes)",
+          '1. Entretien et maintenance des ascenseurs et équipements communs',
+          "2. Factures d'électricité Sonelgaz (éclairage cages d'escalier et pompes)",
           "3. Entretien du groupe de surpression d'eau & bâche à eau (sous-sol)",
-          "4. Agent d'entretien et nettoyage régulier des paliers et hall d'entrée",
+          "4. Nettoyage régulier des paliers, hall d'entrée et fournitures d'entretien",
         ];
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto print:static print:bg-transparent print:p-0 print:block">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-6 my-8 print:border-none print:shadow-none print:p-0 print:my-0 print:max-w-none">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 no-print">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {t('receiptModalTitle')}
-            </h3>
-          </div>
-
+  const renderReceiptCopy = (copyLabel?: string, compact = false) => (
+    <div
+      className={`bg-white text-slate-900 border border-slate-300 rounded-xl print-card print-avoid-break ${
+        compact ? 'p-4 space-y-3 text-[11px]' : 'p-6 sm:p-8 space-y-5 text-xs sm:text-sm'
+      } font-sans`}
+    >
+      <div className="border-b-2 border-slate-900 pb-3 flex justify-between items-start gap-4">
+        <div>
           <div className="flex items-center gap-2 flex-wrap">
-            {onEdit && (
-              <button
-                onClick={() => onEdit(payment)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 rounded-lg border border-amber-200 dark:border-amber-800 cursor-pointer"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-                <span>{t('edit')}</span>
-              </button>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              {t('republicHeader')}
+            </p>
+            {copyLabel && (
+              <span className="px-2 py-0.5 rounded bg-slate-900 text-white text-[9px] font-bold uppercase tracking-wider">
+                {copyLabel}
+              </span>
             )}
-            {onDelete && (
-              <button
-                onClick={() => onDelete(payment)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 rounded-lg border border-rose-200 dark:border-rose-800 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'حذف' : 'Supprimer'}</span>
-              </button>
-            )}
-            <button
-              onClick={handleShareWhatsApp}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 rounded-lg border border-emerald-200 dark:border-emerald-800 cursor-pointer"
-            >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>WhatsApp</span>
-            </button>
-            <button
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              <span>{t('printReceiptBtn')}</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
           </div>
+          <h2 className={`${compact ? 'text-sm' : 'text-lg'} font-black tracking-tight text-slate-900 mt-0.5`}>
+            {t('syndicOfficialHeader')}
+          </h2>
+          <p className="text-xs text-slate-700 font-semibold">
+            {building.residenceName} — {building.buildingNumber}
+          </p>
+          <p className="text-[11px] text-slate-500">
+            {building.wilaya} · {building.gestImmoAgency}
+          </p>
         </div>
 
-        <div className="p-8 bg-white text-slate-900 border border-slate-300 rounded-xl print-card print:border-none print:p-0 space-y-6 text-xs sm:text-sm font-sans">
-          <div className="border-b-2 border-slate-900 pb-4 flex justify-between items-start gap-4">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                {t('republicHeader')}
-              </p>
-              <h2 className="text-lg font-black tracking-tight text-slate-900 mt-1">
-                {t('syndicOfficialHeader')}
-              </h2>
-              <p className="text-xs text-slate-600 font-medium">
-                {building.residenceName} — {building.buildingNumber}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {building.wilaya} · {building.gestImmoAgency}
-              </p>
-            </div>
+        <div className="text-end shrink-0">
+          <span className="inline-block px-3 py-1 bg-slate-100 text-slate-900 font-mono font-bold text-xs rounded border border-slate-300">
+            {payment.receiptNumber}
+          </span>
+          <p className="text-[11px] text-slate-500 mt-1">
+            {t('collectionDate')}{' '}
+            <strong className="text-slate-800">{formatDateFr(payment.paymentDate, lang)}</strong>
+          </p>
+        </div>
+      </div>
 
-            <div className="text-end">
-              <span className="inline-block px-3 py-1 bg-slate-100 text-slate-900 font-mono font-bold text-xs rounded border border-slate-300">
-                {payment.receiptNumber}
-              </span>
-              <p className="text-[11px] text-slate-500 mt-1">
-                {t('collectionDate')} <br />
-                <strong>{formatDateFr(payment.paymentDate, lang)}</strong>
-              </p>
-            </div>
-          </div>
+      <div className="bg-slate-100 p-2.5 rounded-lg text-center border border-slate-200">
+        <h3 className={`${compact ? 'text-xs' : 'text-sm'} font-black uppercase tracking-widest text-slate-900`}>
+          {t('receiptDocTitle')}
+        </h3>
+        <p className="text-xs text-slate-600 font-medium mt-0.5">
+          {t('period')} <strong>{formatMonthName(payment.month, lang)}</strong>
+        </p>
+      </div>
 
-          <div className="bg-slate-100 p-3 rounded text-center border border-slate-200">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-slate-900">
-              {t('receiptDocTitle')}
-            </h3>
-            <p className="text-xs text-slate-600 font-medium mt-0.5">
-              {t('period')} <strong>{formatMonthName(payment.month, lang)}</strong>
+      <div className="grid grid-cols-2 gap-4 py-2 border-b border-slate-200">
+        <div className="space-y-0.5">
+          <span className="text-[10px] text-slate-500 uppercase tracking-wider block">
+            {t('residentCol')} :
+          </span>
+          <p className="font-bold text-sm text-slate-900">{payment.residentName}</p>
+          <p className="text-xs text-slate-700">
+            <strong>{payment.apartmentNumber}</strong>
+            {apt ? ` · ${apt.floor === 0 ? 'RDC' : `Étage ${apt.floor}`} · ${apt.type}` : ''}
+          </p>
+          {apt?.resident.aadlFolderNumber && (
+            <p className="text-[11px] font-mono text-slate-500">
+              Dossier AADL : {apt.resident.aadlFolderNumber}
             </p>
-          </div>
+          )}
+        </div>
 
-          <div className="grid grid-cols-2 gap-4 py-2 border-b border-slate-200">
-            <div className="space-y-1">
-              <span className="text-[11px] text-slate-500 uppercase tracking-wider block">
-                {t('residentCol')} :
+        <div className="space-y-0.5 text-end">
+          <span className="text-[10px] text-slate-500 uppercase tracking-wider block">
+            {t('paymentMethodLabel')}
+          </span>
+          <p className="font-bold text-slate-900 flex items-center justify-end gap-1.5">
+            <span>{payment.paymentMethod}</span>
+            {payment.paymentMethod === 'Espèces' && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                {t('inCashLabel')}
               </span>
-              <p className="font-bold text-sm text-slate-900">{payment.residentName}</p>
-              <p className="text-xs text-slate-600">
-                <strong>{payment.apartmentNumber}</strong>
-              </p>
+            )}
+          </p>
+          <p className="text-xs text-slate-600">
+            {t('collectedByLabel')} <strong>{payment.collectedBy}</strong>
+          </p>
+          {payment.notes && (
+            <p className="text-[11px] text-slate-500 italic truncate max-w-[240px] ms-auto">
+              {payment.notes}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {!compact && (
+        <div className="space-y-1">
+          {includedItems.map((line, i) => (
+            <div key={i} className="flex justify-between items-center py-0.5 text-xs">
+              <span className="text-slate-600">{line}</span>
+              <span className="font-mono text-slate-800 font-semibold">{lang === 'ar' ? 'مدرج' : 'Inclus'}</span>
             </div>
+          ))}
+        </div>
+      )}
 
-            <div className="space-y-1 text-end">
-              <span className="text-[11px] text-slate-500 uppercase tracking-wider block">
-                {t('paymentMethodLabel')}
-              </span>
-              <p className="font-bold text-slate-900 flex items-center justify-end gap-1.5">
-                <span>{payment.paymentMethod}</span>
-                {payment.paymentMethod === 'Espèces' && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
-                    {t('inCashLabel')}
-                  </span>
-                )}
-              </p>
-              <p className="text-xs text-slate-600">
-                {t('collectedByLabel')} <strong>{payment.collectedBy}</strong>
-              </p>
-            </div>
-          </div>
+      {/* Amount & Account Balance Situation */}
+      <div className="space-y-2.5">
+        <div className="pt-2.5 border-t-2 border-slate-900 flex justify-between items-baseline">
+          <span className={`${compact ? 'text-xs' : 'text-sm'} font-extrabold uppercase tracking-wider text-slate-900`}>
+            {t('amountReceivedLabel')} {payment.paymentMethod === 'Espèces' ? t('inCashLabel') : ''} :
+          </span>
+          <span className={`${compact ? 'text-lg' : 'text-xl'} font-black font-mono tracking-tight text-slate-900`}>
+            {formatDZD(payment.amountDZD, lang)}
+          </span>
+        </div>
 
-          <div className="space-y-2">
-            {includedItems.map((line, i) => (
-              <div key={i} className="flex justify-between items-center py-1 text-xs">
-                <span className="text-slate-600">{line}</span>
-                <span className="font-mono text-slate-900">{lang === 'ar' ? 'مدرج' : 'Inclus'}</span>
-              </div>
-            ))}
-
-            <div className="pt-3 border-t-2 border-slate-900 flex justify-between items-baseline">
-              <span className="text-sm font-bold uppercase tracking-wider text-slate-900">
-                {t('amountReceivedLabel')} {payment.paymentMethod === 'Espèces' ? t('inCashLabel') : ''} :
-              </span>
-              <span className="text-xl font-black font-mono tracking-tight text-slate-900">
-                {formatDZD(payment.amountDZD, lang)}
-              </span>
-            </div>
-
-            <div className="p-3 bg-slate-50 rounded border border-slate-200 text-xs italic text-slate-700">
-              {t('stoppedAtAmount')}{' '}
-              <strong>
-                {lang === 'ar'
-                  ? `${formatDZD(payment.amountDZD, 'ar')} (${numberToFrenchWords(payment.amountDZD)})`
-                  : numberToFrenchWords(payment.amountDZD)}
-              </strong>
-              .
-            </div>
-          </div>
-
-          <div className="pt-6 grid grid-cols-2 gap-8 items-end text-xs">
+        {standardFee > 0 && (
+          <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
             <div>
-              <p className="text-slate-500 text-[11px]">{t('receiptLegalNote')}</p>
-              <p className="text-[10px] text-slate-400 mt-2 font-mono">
-                ID : {payment.id} · Gest-AADL
-              </p>
-            </div>
-
-            <div className="text-center border border-dashed border-slate-300 rounded p-4 h-32 flex flex-col justify-between">
-              <span className="text-[11px] font-bold uppercase text-slate-500">
-                {t('stampAndSignature')}
+              <span className="text-slate-500 block">
+                {lang === 'ar' ? 'واجب الفترة' : 'Cotisation période'}
               </span>
-              <div className="text-xs font-semibold text-slate-800">
-                {building.syndicPresident}
-                <br />
-                <span className="text-[10px] text-slate-500">{t('syndicPresidentRole')}</span>
-              </div>
+              <strong className="font-mono text-slate-900">{formatDZD(standardFee, lang)}</strong>
             </div>
+            <div>
+              <span className="text-slate-500 block">
+                {lang === 'ar' ? 'مجموع المدفوع' : 'Cumul versé'}
+              </span>
+              <strong className="font-mono text-emerald-700">{formatDZD(paidForPeriod, lang)}</strong>
+            </div>
+            <div className="text-end">
+              <span className="text-slate-500 block">
+                {lang === 'ar' ? 'الباقي للدفع' : 'Reste à payer'}
+              </span>
+              <strong className={`font-mono ${isSettled ? 'text-emerald-700' : 'text-amber-700'}`}>
+                {isSettled
+                  ? lang === 'ar'
+                    ? '0 دج (مسدد بالكامل)'
+                    : '0 DZD (Soldé ✓)'
+                  : formatDZD(remaining, lang)}
+              </strong>
+            </div>
+          </div>
+        )}
+
+        <div className="p-2.5 bg-slate-50 rounded border border-slate-200 text-[11px] italic text-slate-700">
+          {t('stoppedAtAmount')}{' '}
+          <strong>
+            {lang === 'ar'
+              ? `${formatDZD(payment.amountDZD, 'ar')} (${numberToFrenchWords(payment.amountDZD)})`
+              : numberToFrenchWords(payment.amountDZD)}
+          </strong>
+          .
+        </div>
+      </div>
+
+      <div className={`${compact ? 'pt-2' : 'pt-4'} grid grid-cols-2 gap-6 items-end text-xs`}>
+        <div>
+          <p className="text-slate-500 text-[10px] leading-snug">{t('receiptLegalNote')}</p>
+          <p className="text-[10px] text-slate-400 mt-1.5 font-mono">
+            Réf : {payment.receiptNumber} · Tél Syndic : {building.syndicPhone || '—'}
+          </p>
+        </div>
+
+        <div
+          className={`text-center border border-dashed border-slate-300 rounded p-3 ${
+            compact ? 'h-20' : 'h-28'
+          } flex flex-col justify-between`}
+        >
+          <span className="text-[10px] font-bold uppercase text-slate-500">{t('stampAndSignature')}</span>
+          <div className="text-xs font-semibold text-slate-800">
+            {building.syndicPresident}
+            <br />
+            <span className="text-[10px] text-slate-500">{t('syndicPresidentRole')}</span>
           </div>
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <PrintModalShell open={Boolean(payment)} onClose={onClose} maxWidthClass="max-w-3xl">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800 no-print">
+        <div className="flex items-center gap-2">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            {t('receiptModalTitle')}
+          </h3>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Print Format Switcher */}
+          <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setPrintLayout('single')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md cursor-pointer ${
+                printLayout === 'single'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
+                  : 'text-slate-500'
+              }`}
+            >
+              <FileText className="w-3 h-3" />
+              <span>{lang === 'ar' ? 'نسخة واحدة' : '1 Exemplaire'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPrintLayout('dual_stub')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md cursor-pointer ${
+                printLayout === 'dual_stub'
+                  ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-300 shadow-2xs'
+                  : 'text-slate-500'
+              }`}
+            >
+              <Scissors className="w-3 h-3" />
+              <span>{lang === 'ar' ? 'وصل + جذر (A4)' : 'Souche + Reçu A4'}</span>
+            </button>
+          </div>
+
+          {onEdit && (
+            <button
+              onClick={() => onEdit(payment)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 rounded-lg border border-amber-200 dark:border-amber-800 cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>{t('edit')}</span>
+            </button>
+          )}
+          {onDelete && (
+            <button
+              onClick={() => onDelete(payment)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 rounded-lg border border-rose-200 dark:border-rose-800 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{lang === 'ar' ? 'حذف' : 'Supprimer'}</span>
+            </button>
+          )}
+          <button
+            onClick={handleShareWhatsApp}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 rounded-lg border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>WhatsApp</span>
+          </button>
+          <button
+            onClick={handlePrint}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>{t('printReceiptBtn')} / PDF</span>
+          </button>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {printLayout === 'single' ? (
+        renderReceiptCopy(lang === 'ar' ? 'نسخة أصلية' : 'Exemplaire Officiel', false)
+      ) : (
+        <div className="space-y-3">
+          {renderReceiptCopy(
+            lang === 'ar' ? 'جذر الأرشيف — مكتب السانديك' : 'SOUCHE SYNDIC (À conserver au registre)',
+            true
+          )}
+          <div className="flex items-center gap-2 py-1 text-[10px] font-mono text-slate-400 select-none">
+            <Scissors className="w-3.5 h-3.5 shrink-0" />
+            <div className="w-full border-t border-dashed border-slate-400" />
+            <span className="shrink-0 uppercase">
+              {lang === 'ar' ? 'خط القص' : 'Découper ici'}
+            </span>
+            <div className="w-full border-t border-dashed border-slate-400" />
+          </div>
+          {renderReceiptCopy(
+            lang === 'ar' ? 'نسخة المالك / الساكن' : 'EXEMPLAIRE COPROPRIÉTAIRE (À remettre)',
+            true
+          )}
+        </div>
+      )}
+    </PrintModalShell>
   );
 };

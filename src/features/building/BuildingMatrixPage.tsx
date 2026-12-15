@@ -14,6 +14,8 @@ import {
   KeyRound,
   Award,
   Share2,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { Apartment, PaymentRecord } from '../../types';
 import {
@@ -34,12 +36,16 @@ import { useToast } from '../../components/ui/ToastProvider';
 interface BuildingMatrixPageProps {
   onRecordPaymentForApt: (apt: Apartment) => void;
   onViewReceipt: (payment: PaymentRecord) => void;
+  onEditPayment?: (payment: PaymentRecord) => void;
+  onDeletePayment?: (payment: PaymentRecord) => void;
   onOpenQuitus?: (apt: Apartment) => void;
 }
 
 export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
   onRecordPaymentForApt,
   onViewReceipt,
+  onEditPayment,
+  onDeletePayment,
   onOpenQuitus,
 }) => {
   const { lang, t } = useI18n();
@@ -60,6 +66,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     name: string;
     birthDate: string;
     phone: string;
+    email: string;
     folder: string;
     occupancy: 'owner' | 'tenant' | 'vacant';
     tenantName: string;
@@ -68,12 +75,14 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     emergencyPhone: string;
     badgesCount: number;
     keysNotes: string;
+    aptNotes: string;
     residentPin: string;
     syndicRoleSelection: 'none' | 'president' | 'treasurer' | 'technical' | 'member';
   }>({
     name: '',
     birthDate: '',
     phone: '',
+    email: '',
     folder: '',
     occupancy: 'owner',
     tenantName: '',
@@ -82,6 +91,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     emergencyPhone: '',
     badgesCount: 2,
     keysNotes: '',
+    aptNotes: '',
     residentPin: '',
     syndicRoleSelection: 'none',
   });
@@ -163,6 +173,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
       name: apt.resident.name,
       birthDate: apt.resident.birthDate || '',
       phone: apt.resident.phone,
+      email: apt.resident.email || '',
       folder: apt.resident.aadlFolderNumber || '',
       occupancy: apt.occupancy,
       tenantName: apt.tenant?.name || '',
@@ -171,6 +182,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
       emergencyPhone: apt.resident.emergencyContactPhone || '',
       badgesCount: apt.resident.badgesCount ?? 2,
       keysNotes: apt.resident.keysNotes || '',
+      aptNotes: apt.notes || '',
       residentPin: getAptPin(apt),
       syndicRoleSelection: roleSel,
     });
@@ -192,12 +204,14 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     const updated: Apartment = {
       ...selectedApt,
       occupancy: editForm.occupancy,
+      notes: editForm.aptNotes.trim() || undefined,
       residentPin: cleanPin.length === 4 ? cleanPin : getAptPin(selectedApt),
       resident: {
         ...selectedApt.resident,
         name: editForm.name,
         birthDate: editForm.birthDate.trim() || undefined,
         phone: editForm.phone,
+        email: editForm.email.trim() || undefined,
         aadlFolderNumber: editForm.folder,
         isSyndicMember: isSyndicMemberNext,
         syndicRole: pickedBureauRole,
@@ -676,6 +690,17 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
                     </div>
                   </div>
                 )}
+
+                {(selectedApt.resident.email || selectedApt.notes) && (
+                  <div className="pt-2.5 border-t border-slate-200 dark:border-slate-700 space-y-1 text-xs">
+                    {selectedApt.resident.email && (
+                      <div className="font-mono text-slate-600 dark:text-slate-300">{selectedApt.resident.email}</div>
+                    )}
+                    {selectedApt.notes && (
+                      <div className="italic text-slate-500 dark:text-slate-400">« {selectedApt.notes} »</div>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <form onSubmit={handleSaveEdit} className="space-y-3 bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-700/60">
@@ -694,6 +719,10 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
                     <input type="text" value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" />
                   </div>
                   <div>
+                    <label className="block text-slate-600 dark:text-slate-300 mb-1">Email</label>
+                    <input type="email" value={editForm.email} onChange={(e) => setEditForm({ ...editForm, email: e.target.value })} placeholder="exemple@gmail.com" className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono" />
+                  </div>
+                  <div>
                     <label className="block text-slate-600 dark:text-slate-300 mb-1">{t('aadlFolder')}</label>
                     <input type="text" value={editForm.folder} onChange={(e) => setEditForm({ ...editForm, folder: e.target.value })} className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono" />
                   </div>
@@ -708,6 +737,18 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
                   <div>
                     <label className="block text-slate-600 dark:text-slate-300 mb-1">{t('badgesCountLabel')}</label>
                     <input type="number" min={0} value={editForm.badgesCount} onChange={(e) => setEditForm({ ...editForm, badgesCount: Number(e.target.value) })} className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-mono" />
+                  </div>
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-300 mb-1">
+                      {lang === 'ar' ? 'ملاحظات المفاتيح / الدخول' : 'Notes badges / clés'}
+                    </label>
+                    <input type="text" value={editForm.keysNotes} onChange={(e) => setEditForm({ ...editForm, keysNotes: e.target.value })} placeholder="Ex: 2 badges remis" className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-slate-600 dark:text-slate-300 mb-1">
+                      {lang === 'ar' ? 'ملاحظات عامة حول الشقة' : 'Observations / Notes sur le logement'}
+                    </label>
+                    <input type="text" value={editForm.aptNotes} onChange={(e) => setEditForm({ ...editForm, aptNotes: e.target.value })} placeholder="Ex: Échéancier convenu, remarques..." className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white" />
                   </div>
 
                   {editForm.occupancy === 'tenant' && (
@@ -918,16 +959,45 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
               ) : (
                 <div className="space-y-1.5">
                   {aptPaymentsHistory.map((p) => (
-                    <div key={p.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                      <div>
+                    <div key={p.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
                         <span className="font-semibold text-slate-800 dark:text-slate-200">{formatMonthName(p.month, lang)}</span>
                         <span className="text-slate-400 font-mono ms-2">{p.receiptNumber}</span>
+                        <span className="block text-[10px] text-slate-400 font-mono mt-0.5">
+                          {(p.paymentDate || '').slice(0, 10)} · {p.paymentMethod}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{formatDZD(p.amountDZD, lang)}</span>
-                        <button onClick={() => onViewReceipt(p)} className="text-[11px] text-slate-500 hover:text-emerald-600 underline cursor-pointer">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 me-1">
+                          {formatDZD(p.amountDZD, lang)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onViewReceipt(p)}
+                          className="px-2 py-1 rounded bg-emerald-50 dark:bg-emerald-950/50 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 cursor-pointer"
+                        >
                           {t('receipt')}
                         </button>
+                        {canCollect && onEditPayment && (
+                          <button
+                            type="button"
+                            onClick={() => onEditPayment(p)}
+                            title={t('edit')}
+                            className="p-1 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {canCollect && onDeletePayment && (
+                          <button
+                            type="button"
+                            onClick={() => onDeletePayment(p)}
+                            title={lang === 'ar' ? 'حذف' : 'Supprimer'}
+                            className="p-1 rounded bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
