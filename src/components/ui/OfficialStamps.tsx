@@ -5,19 +5,18 @@ import { BuildingInfo } from '../../types';
 interface SyndicOfficialStampProps {
   building: BuildingInfo;
   roleTitle?: string;
-  signatoryName?: string;
   compact?: boolean;
   variant?: 'president' | 'treasurer' | 'technical';
 }
 
 /**
  * Vector SVG official circular wet-ink stamp of the Syndic Committee.
+ * Institutional seal only (building, residence, ilot, wilaya — no personal name).
  * Crisp on screen, A4 paper print, and PDF export.
  */
 export const SyndicOfficialStamp: React.FC<SyndicOfficialStampProps> = ({
   building,
   roleTitle,
-  signatoryName,
   compact = false,
   variant = 'president',
 }) => {
@@ -32,28 +31,23 @@ export const SyndicOfficialStamp: React.FC<SyndicOfficialStampProps> = ({
       ? '#334155' // slate-700
       : '#1d4ed8'; // official cobalt blue ink (#1d4ed8)
 
-  const nameToShow = (
-    signatoryName ||
-    (variant === 'treasurer'
-      ? building.committee?.treasurer
-      : variant === 'technical'
-      ? building.committee?.technicalLead
-      : building.syndicPresident) ||
-    building.syndicPresident ||
-    'BUREAU SYNDIC'
-  ).toUpperCase();
-
   const roleToShow = (
     roleTitle ||
     (variant === 'treasurer'
-      ? 'TRÉSORIER'
+      ? 'TRÉSORERIE'
       : variant === 'technical'
-      ? 'RESP. TECHNIQUE'
-      : 'LE PRÉSIDENT')
+      ? 'SERVICE TECHNIQUE'
+      : 'BUREAU DU SYNDIC')
   ).toUpperCase();
 
   const bldgShort = (building.buildingNumber || 'BÂTIMENT AADL').toUpperCase();
   const wilayaShort = (building.wilaya || 'ALGÉRIE').toUpperCase();
+  const residenceArc = (building.residenceName || `${bldgShort} · ${wilayaShort}`)
+    .toUpperCase()
+    .slice(0, 26);
+  const locationSubLine = (
+    [building.ilot, building.wilaya].filter(Boolean).join(' · ') || wilayaShort
+  ).toUpperCase();
   const sizePx = compact ? 88 : 114;
 
   return (
@@ -103,13 +97,13 @@ export const SyndicOfficialStamp: React.FC<SyndicOfficialStampProps> = ({
         {/* Curved bottom text */}
         <text
           fill={colorHex}
-          fontSize="9"
+          fontSize="8.8"
           fontWeight="800"
-          letterSpacing="1.2"
+          letterSpacing="1.0"
           fontFamily="ui-sans-serif, system-ui, sans-serif"
         >
           <textPath href={`#${bottomArcId}`} startOffset="50%" textAnchor="middle">
-            {`${bldgShort} · ${wilayaShort}`}
+            {residenceArc}
           </textPath>
         </text>
 
@@ -131,9 +125,9 @@ export const SyndicOfficialStamp: React.FC<SyndicOfficialStampProps> = ({
           y="56"
           textAnchor="middle"
           fill={colorHex}
-          fontSize="7.5"
+          fontSize="7.3"
           fontWeight="800"
-          letterSpacing="0.8"
+          letterSpacing="0.7"
           fontFamily="ui-monospace, monospace"
         >
           {roleToShow}
@@ -161,7 +155,7 @@ export const SyndicOfficialStamp: React.FC<SyndicOfficialStampProps> = ({
           fontWeight="700"
           fontFamily="ui-sans-serif, system-ui, sans-serif"
         >
-          {nameToShow.slice(0, 22)}
+          {locationSubLine.slice(0, 22)}
         </text>
 
         {/* Stylized signature stroke */}

@@ -475,7 +475,7 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
                 <span className="text-[10px] font-bold uppercase text-slate-500">
                   {lang === 'ar' ? 'رئيس الجلسة' : 'Président de Séance'}
                 </span>
-                <SyndicOfficialStamp building={building} signatoryName={minutes.presidentName} compact />
+                <SyndicOfficialStamp building={building} compact />
                 <span className="font-bold text-slate-900">{minutes.presidentName}</span>
               </div>
               <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center justify-between gap-1">
