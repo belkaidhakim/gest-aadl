@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Search,
   Home,
+  Wallet,
   Wrench,
   Megaphone,
   Phone,
@@ -47,6 +48,11 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
 
   const tabs: Array<{ id: AppTab; label: string; icon: React.ReactNode; badge?: number; urgent?: boolean }> = [
     { id: 'dashboard', label: t('tabEssential'), icon: <Home className="w-4 h-4" /> },
+    {
+      id: 'treasury',
+      label: lang === 'ar' ? 'المصاريف والرصيد' : 'Dépenses & Soldes',
+      icon: <Wallet className="w-4 h-4" />,
+    },
     {
       id: 'incidents',
       label: t('tabIncidentsResident'),

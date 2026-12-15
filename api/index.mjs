@@ -543,6 +543,19 @@ function sanitizeDataForResident(data) {
         : undefined,
     })),
     incidents: (data.incidents || []).map(sanitizeIncidentForPublic),
+    transactions: (data.transactions || []).map((tx) => {
+      if (tx.type === 'recette' && String(tx.id || '').startsWith('tx-rec-')) {
+        return {
+          ...tx,
+          description: String(tx.description || '').replace(/\s*\([^)]+\)\s*$/, ''),
+        };
+      }
+      return tx;
+    }),
+    payments: (data.payments || []).map((p) => ({
+      ...p,
+      residentName: 'Copropriétaire',
+    })),
     paymentDeclarations: [],
     specialCalls: (data.specialCalls || []).map((sc) => ({
       ...sc,

@@ -12,6 +12,7 @@ import {
 import { useI18n } from '../../i18n';
 import { useToast } from '../../components/ui/ToastProvider';
 import { PrintModalShell, triggerPrintWithTitle } from '../../components/ui/PrintModalShell';
+import { PaidOfficialStamp, SyndicOfficialStamp } from '../../components/ui/OfficialStamps';
 
 interface ReceiptModalProps {
   payment: PaymentRecord | null;
@@ -179,13 +180,22 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
       {/* Amount & Account Balance Situation */}
       <div className="space-y-2.5">
-        <div className="pt-2.5 border-t-2 border-slate-900 flex justify-between items-baseline">
-          <span className={`${compact ? 'text-xs' : 'text-sm'} font-extrabold uppercase tracking-wider text-slate-900`}>
-            {t('amountReceivedLabel')} {payment.paymentMethod === 'Espèces' ? t('inCashLabel') : ''} :
-          </span>
-          <span className={`${compact ? 'text-lg' : 'text-xl'} font-black font-mono tracking-tight text-slate-900`}>
-            {formatDZD(payment.amountDZD, lang)}
-          </span>
+        <div className="pt-2.5 border-t-2 border-slate-900 flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <span className={`${compact ? 'text-xs' : 'text-sm'} font-extrabold uppercase tracking-wider text-slate-900 block`}>
+              {t('amountReceivedLabel')} {payment.paymentMethod === 'Espèces' ? t('inCashLabel') : ''} :
+            </span>
+            <span className={`${compact ? 'text-lg' : 'text-2xl'} font-black font-mono tracking-tight text-slate-900`}>
+              {formatDZD(payment.amountDZD, lang)}
+            </span>
+          </div>
+
+          <PaidOfficialStamp
+            label={isSettled ? 'PAYÉ' : 'PAYÉ · ACOMPTE'}
+            subLabel={`${formatDateFr(payment.paymentDate, 'fr')} · ${payment.paymentMethod}`}
+            variant={isSettled ? 'paid' : 'partial'}
+            size={compact ? 'md' : 'lg'}
+          />
         </div>
 
         {standardFee > 0 && (
@@ -236,16 +246,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           </p>
         </div>
 
-        <div
-          className={`text-center border border-dashed border-slate-300 rounded p-3 ${
-            compact ? 'h-20' : 'h-28'
-          } flex flex-col justify-between`}
-        >
+        <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
           <span className="text-[10px] font-bold uppercase text-slate-500">{t('stampAndSignature')}</span>
-          <div className="text-xs font-semibold text-slate-800">
+          <SyndicOfficialStamp building={building} compact={compact} />
+          <div className="text-[11px] font-bold text-slate-800 leading-tight">
             {building.syndicPresident}
-            <br />
-            <span className="text-[10px] text-slate-500">{t('syndicPresidentRole')}</span>
+            <span className="block text-[9px] font-normal text-slate-500">{t('syndicPresidentRole')}</span>
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { BuildingInfo } from '../types';
 import { useI18n } from '../i18n';
 import { useToast } from './ui/ToastProvider';
 import { PrintModalShell, triggerPrintWithTitle } from './ui/PrintModalShell';
+import { PaidOfficialStamp, SyndicOfficialStamp } from './ui/OfficialStamps';
 
 interface HallQrPosterModalProps {
   building: BuildingInfo;
@@ -176,6 +177,14 @@ export const HallQrPosterModal: React.FC<HallQrPosterModalProps> = ({ building, 
                 📞 {building.committee.technicalLeadPhone}
               </span>
             )}
+          </div>
+        </div>
+
+        {/* Official Stamp & Certification Footer */}
+        <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
+          <PaidOfficialStamp label="PAYÉ & CERTIFIÉ" subLabel="PORTAIL OFFICIEL SYNDIC" size="md" />
+          <div className="flex items-center gap-2">
+            <SyndicOfficialStamp building={building} compact />
           </div>
         </div>
       </div>

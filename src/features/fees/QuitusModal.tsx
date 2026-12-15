@@ -11,6 +11,7 @@ import {
 import { useI18n } from '../../i18n';
 import { useToast } from '../../components/ui/ToastProvider';
 import { PrintModalShell, triggerPrintWithTitle } from '../../components/ui/PrintModalShell';
+import { PaidOfficialStamp, SyndicOfficialStamp } from '../../components/ui/OfficialStamps';
 
 interface QuitusModalProps {
   apartment: Apartment | null;
@@ -136,22 +137,30 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
         </div>
 
         <div
-          className={`p-3.5 rounded-xl text-center border ${
+          className={`p-3.5 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-3 ${
             isClear ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'
           }`}
         >
-          <h3
-            className={`text-sm sm:text-base font-black uppercase tracking-widest ${
-              isClear ? 'text-emerald-950' : 'text-amber-950'
-            }`}
-          >
-            {isClear
-              ? 'ATTESTATION DE QUITUS DE CHARGES DE COPROPRIÉTÉ'
-              : 'RELEVÉ DE SITUATION DE CHARGES DE COPROPRIÉTÉ'}
-          </h3>
-          <p className="text-[11px] text-slate-600 mt-0.5">
-            Document officiel valable pour dossier de cession, location ou régularisation AADL / Gest-Immo
-          </p>
+          <div className="text-center sm:text-start">
+            <h3
+              className={`text-sm sm:text-base font-black uppercase tracking-widest ${
+                isClear ? 'text-emerald-950' : 'text-amber-950'
+              }`}
+            >
+              {isClear
+                ? 'ATTESTATION DE QUITUS DE CHARGES DE COPROPRIÉTÉ'
+                : 'RELEVÉ DE SITUATION DE CHARGES DE COPROPRIÉTÉ'}
+            </h3>
+            <p className="text-[11px] text-slate-600 mt-0.5">
+              Document officiel valable pour dossier de cession, location ou régularisation AADL / Gest-Immo
+            </p>
+          </div>
+          <PaidOfficialStamp
+            label={isClear ? 'PAYÉ' : 'PAYÉ · PARTIEL'}
+            subLabel={isClear ? 'QUITUS À JOUR ✓' : `RESTE ${formatDZD(totalRemaining, 'fr')}`}
+            variant={isClear ? 'paid' : 'partial'}
+            size="md"
+          />
         </div>
 
         <div className="space-y-3 leading-relaxed text-slate-800">
@@ -259,7 +268,12 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
                       <td className="py-1.5 px-3 text-slate-600">
                         {formatDateFr(p.paymentDate.slice(0, 10), lang)} ({p.paymentMethod})
                       </td>
-                      <td className="py-1.5 px-3 text-end font-mono font-bold">{formatDZD(p.amountDZD, lang)}</td>
+                      <td className="py-1.5 px-3 text-end font-mono font-bold">
+                        <span className="inline-flex items-center justify-end gap-2">
+                          <PaidOfficialStamp label="PAYÉ" size="pill" />
+                          <span>{formatDZD(p.amountDZD, lang)}</span>
+                        </span>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -280,17 +294,19 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
           </div>
         </div>
 
-        {/* Dual Signatures */}
+        {/* Dual Official Stamped Signatures */}
         <div className="pt-4 grid grid-cols-2 gap-6 items-end text-xs print-avoid-break">
-          <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+          <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase text-slate-500">
               Visa Trésorier du Syndic
             </span>
+            <SyndicOfficialStamp building={building} variant="treasurer" compact />
             <span className="font-bold text-slate-900">{building.committee?.treasurer || '—'}</span>
           </div>
 
-          <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+          <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase text-slate-500">{t('stampAndSignature')}</span>
+            <SyndicOfficialStamp building={building} variant="president" compact />
             <div className="text-xs font-bold text-slate-900">
               {building.syndicPresident}
               <span className="block text-[10px] font-normal text-slate-500">{t('syndicPresidentRole')}</span>

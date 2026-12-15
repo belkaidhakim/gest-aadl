@@ -19,19 +19,26 @@ import {
   KeyRound,
   CreditCard,
   Lock,
+  Printer,
+  ArrowUpRight,
+  ArrowDownRight,
+  Eye,
 } from 'lucide-react';
 import { Incident, PaymentRecord } from '../../types';
 import {
   formatDZD,
   formatDateFr,
   formatMonthName,
+  formatShortDate,
   getCurrentMonthStr,
 } from '../../utils/helpers';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../stores/AppStore';
 import { CircularGauge, DonutChart } from '../../components/ui/Charts';
+import { PaidOfficialStamp } from '../../components/ui/OfficialStamps';
 import { AppTab } from '../../app/useRoute';
-import { isCarryOverTransaction } from '../treasury/treasuryHelpers';
+import { getCategoryLabel, isCarryOverTransaction, isInternalTransfer } from '../treasury/treasuryHelpers';
+import { FinancialReportModal } from '../treasury/FinancialReportModal';
 import { IncidentChatDrawer } from '../../components/IncidentChatDrawer';
 import { ReportIncidentModal } from './ReportIncidentModal';
 import { DeclarePaymentModal } from './DeclarePaymentModal';
@@ -51,6 +58,7 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
   const { data, reportResidentIncident, hasIncidentChatAccess } = useAppStore();
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isMyAptOpen, setIsMyAptOpen] = useState(false);
+  const [isFinancialEditionOpen, setIsFinancialEditionOpen] = useState(false);
   const [declareAptId, setDeclareAptId] = useState<string | null>(null);
   const [chatIncident, setChatIncident] = useState<Incident | null>(null);
   const currentMonth = getCurrentMonthStr();
@@ -95,13 +103,31 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
     [data.transactions]
   );
 
-  const operatingExpenses = useMemo(
+  const operatingIncomes = useMemo(
     () =>
       data.transactions
-        .filter((tx) => tx.type === 'depense' && !isCarryOverTransaction(tx))
+        .filter((tx) => tx.type === 'recette' && !isCarryOverTransaction(tx) && !isInternalTransfer(tx))
         .reduce((acc, tx) => acc + tx.amountDZD, 0),
     [data.transactions]
   );
+
+  const operatingExpenses = useMemo(
+    () =>
+      data.transactions
+        .filter((tx) => tx.type === 'depense' && !isCarryOverTransaction(tx) && !isInternalTransfer(tx))
+        .reduce((acc, tx) => acc + tx.amountDZD, 0),
+    [data.transactions]
+  );
+
+  const paidExpenseTransactions = useMemo(
+    () =>
+      [...data.transactions]
+        .filter((tx) => tx.type === 'depense' && !isCarryOverTransaction(tx) && !isInternalTransfer(tx))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [data.transactions]
+  );
+
+  const recentPaidExpenses = useMemo(() => paidExpenseTransactions.slice(0, 5), [paidExpenseTransactions]);
 
   const expenseSlices = useMemo(() => {
     const map: Record<string, number> = {};
@@ -129,6 +155,16 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
     tone: string;
   }> = [
       {
+        tab: 'treasury',
+        icon: <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
+        title: lang === 'ar' ? 'المصاريف والرصيد' : 'Dépenses & Soldes',
+        metric:
+          lang === 'ar'
+            ? `${paidExpenseTransactions.length} نفقة مدفوعة · اطلاع فقط`
+            : `${paidExpenseTransactions.length} dépenses PAYÉ · Lecture seule`,
+        tone: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-900/50',
+      },
+      {
         tab: 'incidents',
         icon: <Wrench className="w-4 h-4 text-amber-600 dark:text-amber-400" />,
         title: lang === 'ar' ? 'الأعطال والأشغال' : 'Pannes & Travaux',
@@ -144,22 +180,12 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
       },
       {
         tab: 'notices',
-        icon: <Megaphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
-        title: lang === 'ar' ? 'الإعلانات والجمعية' : 'Avis & Décisions AG',
-        metric:
-          lang === 'ar'
-            ? `${data.notices.length} إعلان منشور`
-            : `${data.notices.length} avis publiés`,
-        tone: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-900/50',
-      },
-      {
-        tab: 'notices',
         icon: <Vote className="w-4 h-4 text-sky-600 dark:text-sky-400" />,
-        title: lang === 'ar' ? 'استشارات ومحاضر الجمعية' : 'Votes & PV AG',
+        title: lang === 'ar' ? 'الإعلانات ومحاضر الجمعية' : 'Avis, Votes & PV AG',
         metric:
           lang === 'ar'
-            ? `${(data.assemblyMinutes || []).length} محضر مسجل`
-            : `${(data.assemblyMinutes || []).length} PV · ${data.votes.filter((v) => v.status === 'active').length} vote actif`,
+            ? `${data.notices.length} إعلان · ${(data.assemblyMinutes || []).length} محضر`
+            : `${data.notices.length} avis · ${(data.assemblyMinutes || []).length} PV AG`,
         tone: 'bg-sky-50 dark:bg-sky-950/50 border-sky-200/80 dark:border-sky-900/50',
       },
       {
@@ -303,7 +329,11 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs hover:shadow-md transition-shadow">
+        <button
+          type="button"
+          onClick={() => onNavigateTab('treasury')}
+          className="text-start bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all cursor-pointer group"
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -315,7 +345,14 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
               >
                 {formatDZD(netBalance, lang)}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t('availableCashBalance')}</p>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono">
+                <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-semibold whitespace-nowrap">
+                  <ArrowUpRight className="w-3 h-3" />+{formatDZD(operatingIncomes, lang)}
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-semibold whitespace-nowrap">
+                  <ArrowDownRight className="w-3 h-3" />-{formatDZD(operatingExpenses, lang)}
+                </span>
+              </div>
             </div>
             <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Wallet className="w-5 h-5" />
@@ -332,14 +369,12 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
                 {formatDZD(reserveBalance, lang)} ({reserveRate}%)
               </span>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500"
-                style={{ width: `${reserveRate}%` }}
-              />
+            <div className="flex items-center justify-between text-[11px] pt-0.5 text-emerald-700 dark:text-emerald-400 font-semibold">
+              <span>{lang === 'ar' ? 'تفاصيل المصاريف والرصيد' : 'Voir dépenses & soldes'}</span>
+              <ChevronRight className={`w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform ${isRtl ? 'rotate-180' : ''}`} />
             </div>
           </div>
-        </div>
+        </button>
 
         <button
           type="button"
@@ -562,14 +597,40 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
             )}
           </div>
 
-          {/* Transparent Expense Donut */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs">
-            <div className="flex items-center gap-2 mb-3">
-              <PieChart className="w-4 h-4 text-emerald-600" />
-              <h2 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                {t('residentExpenseBreakdownTitle')}
-              </h2>
+          {/* Transparent Expense Donut + Recent Paid Expenses (Strict Read-Only) */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <PieChart className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                  {t('residentExpenseBreakdownTitle')}
+                </h2>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  <Eye className="w-3 h-3 text-emerald-600" />
+                  {lang === 'ar' ? 'اطلاع فقط' : 'Lecture seule'}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsFinancialEditionOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'طباعة الكشف A4 / PDF' : 'Édition Bilan & Dépenses PDF'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('treasury')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                >
+                  <span>{lang === 'ar' ? 'كل المصاريف والرصيد' : 'Détail des dépenses & soldes'}</span>
+                  <ChevronRight className={`w-3.5 h-3.5 ${isRtl ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
             </div>
+
             <DonutChart
               slices={expenseSlices}
               centerLabel={t('expenses')}
@@ -581,6 +642,53 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
                   : undefined
               }
             />
+
+            {recentPaidExpenses.length > 0 && (
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-700 dark:text-slate-200">
+                    {lang === 'ar' ? 'آخر المصاريف المدفوعة للعمارة' : 'Dernières dépenses réglées du bâtiment'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('treasury')}
+                    className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    {lang === 'ar'
+                      ? `عرض الكل (${paidExpenseTransactions.length})`
+                      : `Tout consulter (${paidExpenseTransactions.length}) →`}
+                  </button>
+                </div>
+
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                  {recentPaidExpenses.map((tx) => (
+                    <button
+                      type="button"
+                      key={tx.id}
+                      onClick={() => onNavigateTab('treasury')}
+                      className="w-full text-start px-3.5 py-2.5 bg-slate-50/70 dark:bg-slate-800/30 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                          {tx.description}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="font-mono">{formatShortDate(tx.date, lang)}</span>
+                          <span>·</span>
+                          <span>{getCategoryLabel(tx.category, lang)}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <PaidOfficialStamp label={lang === 'ar' ? 'مدفوع' : 'PAYÉ'} size="pill" />
+                        <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                          -{formatDZD(tx.amountDZD, lang)}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -766,6 +874,16 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
         syndicPresident={data.building.syndicPresident}
         syndicPhone={data.building.syndicPhone}
         onClose={() => setChatIncident(null)}
+      />
+
+      <FinancialReportModal
+        open={isFinancialEditionOpen}
+        yearFilter="all"
+        building={data.building}
+        transactions={data.transactions}
+        budgetPlan={data.budgetPlan || []}
+        maskPrivateResidentNames={true}
+        onClose={() => setIsFinancialEditionOpen(false)}
       />
     </div>
   );

@@ -12,6 +12,7 @@ import {
 import { formatDateFr, formatMonthName, formatDZD } from '../../utils/helpers';
 import { useI18n } from '../../i18n';
 import { PrintModalShell, triggerPrintWithTitle } from '../../components/ui/PrintModalShell';
+import { PaidOfficialStamp, SyndicOfficialStamp } from '../../components/ui/OfficialStamps';
 
 interface NoticePrintModalProps {
   notice?: Notice | null;
@@ -266,22 +267,29 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
         {/* 2. FEES & UNPAID / PARTIAL STATEMENT */}
         {unpaidNotice && (
           <div className="space-y-4 text-xs">
-            <div className="text-center bg-slate-100 p-3 rounded-lg border border-slate-200">
-              <h2 className="text-sm sm:text-base font-black text-slate-900 uppercase">
-                {feeScope === 'all_apartments'
-                  ? lang === 'ar'
-                    ? `كشف اشتراكات العمارة — ${formatMonthName(unpaidNotice.month, lang)}`
-                    : `ÉTAT GÉNÉRAL DE RECOUVREMENT DES COTISATIONS — ${formatMonthName(unpaidNotice.month, lang)}`
-                  : lang === 'ar'
-                  ? `وضعية الاشتراكات المتبقية للتسوية — ${formatMonthName(unpaidNotice.month, lang)}`
-                  : `ÉTAT DES COTISATIONS RESTANT À RÉGULARISER — ${formatMonthName(unpaidNotice.month, lang)}`}
-              </h2>
-              <p className="text-xs text-slate-600 mt-1">
-                {isAnnual ? 'Cotisation annuelle votée :' : 'Cotisation mensuelle votée :'}{' '}
-                <strong>{formatDZD(standardFee, lang)}</strong> · Encaissé :{' '}
-                <strong className="text-emerald-800">{formatDZD(totalPaidPeriod, lang)}</strong> · Reste à recouvrer :{' '}
-                <strong className="text-rose-800">{formatDZD(totalRemainingPeriod, lang)}</strong>
-              </p>
+            <div className="bg-slate-100 p-3 rounded-lg border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="text-center sm:text-start">
+                <h2 className="text-sm sm:text-base font-black text-slate-900 uppercase">
+                  {feeScope === 'all_apartments'
+                    ? lang === 'ar'
+                      ? `كشف اشتراكات العمارة — ${formatMonthName(unpaidNotice.month, lang)}`
+                      : `ÉTAT GÉNÉRAL DE RECOUVREMENT DES COTISATIONS — ${formatMonthName(unpaidNotice.month, lang)}`
+                    : lang === 'ar'
+                    ? `وضعية الاشتراكات المتبقية للتسوية — ${formatMonthName(unpaidNotice.month, lang)}`
+                    : `ÉTAT DES COTISATIONS RESTANT À RÉGULARISER — ${formatMonthName(unpaidNotice.month, lang)}`}
+                </h2>
+                <p className="text-xs text-slate-600 mt-1">
+                  {isAnnual ? 'Cotisation annuelle votée :' : 'Cotisation mensuelle votée :'}{' '}
+                  <strong>{formatDZD(standardFee, lang)}</strong> · Encaissé :{' '}
+                  <strong className="text-emerald-800">{formatDZD(totalPaidPeriod, lang)}</strong> · Reste à recouvrer :{' '}
+                  <strong className="text-rose-800">{formatDZD(totalRemainingPeriod, lang)}</strong>
+                </p>
+              </div>
+              <PaidOfficialStamp
+                label="PAYÉ"
+                subLabel={`${formatDZD(totalPaidPeriod, 'fr')} ENCAISSÉS`}
+                size="md"
+              />
             </div>
 
             <div className="border border-slate-300 rounded-lg overflow-hidden">
@@ -316,13 +324,15 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
                         </td>
                         {!hideNamesForHall && <td className="py-1.5 px-2.5">{apt.resident.name}</td>}
                         <td className="py-1.5 px-2.5 font-semibold whitespace-nowrap">
-                          {status === 'paid'
-                            ? 'Réglé ✓'
-                            : status === 'partial'
-                            ? 'Acompte partiel'
-                            : status === 'vacant'
-                            ? 'Vacant'
-                            : 'Impayé'}
+                          {status === 'paid' ? (
+                            <PaidOfficialStamp label="PAYÉ" size="pill" />
+                          ) : status === 'partial' ? (
+                            <PaidOfficialStamp label="PAYÉ · PARTIEL" variant="partial" size="pill" />
+                          ) : status === 'vacant' ? (
+                            <span className="text-slate-400">Vacant</span>
+                          ) : (
+                            <PaidOfficialStamp label="IMPAYÉ" variant="unpaid" size="pill" />
+                          )}
                         </td>
                         {feeScope === 'all_apartments' && (
                           <td className="py-1.5 px-2.5 font-mono text-[10px]">{receipts || '—'}</td>
@@ -461,16 +471,18 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-6 pt-4 print-avoid-break">
-              <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+              <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center justify-between gap-1">
                 <span className="text-[10px] font-bold uppercase text-slate-500">
                   {lang === 'ar' ? 'رئيس الجلسة' : 'Président de Séance'}
                 </span>
+                <SyndicOfficialStamp building={building} signatoryName={minutes.presidentName} compact />
                 <span className="font-bold text-slate-900">{minutes.presidentName}</span>
               </div>
-              <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+              <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center justify-between gap-1">
                 <span className="text-[10px] font-bold uppercase text-slate-500">
                   {lang === 'ar' ? 'أمين الجلسة' : 'Secrétaire de Séance'}
                 </span>
+                <PaidOfficialStamp label="PAYÉ & VALIDÉ" subLabel="PV CERTIFIÉ AG" size="md" />
                 <span className="font-bold text-slate-900">{minutes.secretaryName}</span>
               </div>
             </div>
@@ -501,16 +513,22 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
         )}
 
         {!minutes && (
-          <div className="pt-5 border-t border-slate-200 flex justify-between items-end text-xs print-avoid-break">
-            <div>
+          <div className="pt-5 border-t border-slate-200 flex flex-wrap justify-between items-end gap-4 text-xs print-avoid-break">
+            <div className="space-y-2">
+              <PaidOfficialStamp
+                label="PAYÉ & CERTIFIÉ"
+                subLabel={`ÉDITION OFFICIELLE · ${building.buildingNumber}`}
+                size="md"
+              />
               <p className="text-slate-500">
                 {t('madeAt')} {building.wilaya}, {t('onDate')} {formatDateFr(new Date().toISOString(), lang)}
               </p>
-              <p className="text-[10px] text-slate-400 mt-1">{t('displayedInHall')}</p>
+              <p className="text-[10px] text-slate-400">{t('displayedInHall')}</p>
             </div>
 
-            <div className="text-center border border-dashed border-slate-300 rounded p-3.5 w-52 h-24 flex flex-col justify-between">
+            <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 w-56 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">{t('syndicStamp')}</span>
+              <SyndicOfficialStamp building={building} compact />
               <span className="text-xs font-bold text-slate-900">{building.syndicPresident}</span>
             </div>
           </div>

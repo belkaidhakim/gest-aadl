@@ -40,6 +40,7 @@ const TAB_TO_PATH_BUREAU: Record<AppTab, string> = {
 
 const PATH_TO_TAB_RESIDENT: Record<string, AppTab> = {
   '/resident': 'dashboard',
+  '/resident/caisse': 'treasury',
   '/resident/pannes': 'incidents',
   '/resident/avis': 'notices',
   '/resident/urgences': 'directory',
@@ -47,6 +48,7 @@ const PATH_TO_TAB_RESIDENT: Record<string, AppTab> = {
 
 const TAB_TO_PATH_RESIDENT: Partial<Record<AppTab, string>> = {
   dashboard: '/resident',
+  treasury: '/resident/caisse',
   incidents: '/resident/pannes',
   notices: '/resident/avis',
   directory: '/resident/urgences',

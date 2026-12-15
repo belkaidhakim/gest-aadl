@@ -4,6 +4,7 @@ import { BudgetAllocation, BuildingInfo, Transaction, TransactionCategory } from
 import { formatDZD, formatDateFr, formatShortDate } from '../../utils/helpers';
 import { useI18n } from '../../i18n';
 import { PrintModalShell, triggerPrintWithTitle } from '../../components/ui/PrintModalShell';
+import { PaidOfficialStamp, SyndicOfficialStamp } from '../../components/ui/OfficialStamps';
 import {
   ALL_PAYMENT_METHODS,
   computeRunningBalances,
@@ -19,6 +20,7 @@ interface FinancialReportModalProps {
   building: BuildingInfo;
   transactions: Transaction[];
   budgetPlan: BudgetAllocation[];
+  maskPrivateResidentNames?: boolean;
   onClose: () => void;
 }
 
@@ -28,6 +30,7 @@ export const FinancialReportModal: React.FC<FinancialReportModalProps> = ({
   building,
   transactions,
   budgetPlan,
+  maskPrivateResidentNames = false,
   onClose,
 }) => {
   const { lang, t } = useI18n();
@@ -219,14 +222,26 @@ export const FinancialReportModal: React.FC<FinancialReportModalProps> = ({
           </div>
         </div>
 
-        <div className="text-center bg-slate-100 p-2.5 rounded-lg border border-slate-200">
-          <h2 className="text-sm sm:text-base font-black uppercase text-slate-900">
-            {lang === 'ar'
-              ? `التقرير المالي الرسمي — ${yearFilter === 'all' ? 'الوضعية الشاملة' : `السنة المالية ${yearFilter}`}`
-              : `ÉTAT FINANCIER & BILAN DE TRÉSORERIE — ${
-                  yearFilter === 'all' ? 'SITUATION CONSOLIDÉE' : `EXERCICE ${yearFilter}`
-                }`}
-          </h2>
+        <div className="bg-slate-100 p-3 rounded-lg border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-center sm:text-start">
+            <h2 className="text-sm sm:text-base font-black uppercase text-slate-900">
+              {lang === 'ar'
+                ? `التقرير المالي الرسمي — ${yearFilter === 'all' ? 'الوضعية الشاملة' : `السنة المالية ${yearFilter}`}`
+                : `ÉTAT FINANCIER & BILAN DE TRÉSORERIE — ${
+                    yearFilter === 'all' ? 'SITUATION CONSOLIDÉE' : `EXERCICE ${yearFilter}`
+                  }`}
+            </h2>
+            <p className="text-[11px] text-slate-600 mt-0.5">
+              {lang === 'ar'
+                ? 'كشف رسمي مفصل للمصاريف المسددة وأرصدة الصندوق'
+                : 'Relevé officiel des dépenses réglées et des soldes de trésorerie de la copropriété'}
+            </p>
+          </div>
+          <PaidOfficialStamp
+            label="PAYÉ"
+            subLabel="DÉPENSES RÉGLÉES & CERTIFIÉES"
+            size="md"
+          />
         </div>
 
         {/* Section I: Treasury Balances & Operating Flow */}
@@ -333,7 +348,10 @@ export const FinancialReportModal: React.FC<FinancialReportModalProps> = ({
                         <td className="py-1.5 px-3 text-center font-mono">{info.count}</td>
                         <td className="py-1.5 px-3 text-end font-mono text-slate-600">{share}%</td>
                         <td className="py-1.5 px-3 text-end font-mono font-bold text-slate-900">
-                          {formatDZD(info.total, lang)}
+                          <span className="inline-flex items-center justify-end gap-2">
+                            <PaidOfficialStamp label="PAYÉ" size="pill" />
+                            <span>{formatDZD(info.total, lang)}</span>
+                          </span>
                         </td>
                       </tr>
                     );
@@ -449,7 +467,10 @@ export const FinancialReportModal: React.FC<FinancialReportModalProps> = ({
                         {getPaymentMethodLabel(tx.paymentMethod, lang)}
                       </td>
                       <td className="py-1.5 px-2.5 text-end font-mono font-bold text-rose-800 whitespace-nowrap">
-                        {formatDZD(tx.amountDZD, lang)}
+                        <span className="inline-flex items-center justify-end gap-1.5">
+                          <PaidOfficialStamp label="PAYÉ" size="pill" />
+                          <span>{formatDZD(tx.amountDZD, lang)}</span>
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -491,13 +512,22 @@ export const FinancialReportModal: React.FC<FinancialReportModalProps> = ({
                 <tbody className="divide-y divide-slate-200">
                   {scopeTransactions.map((tx) => {
                     const cumBal = runningBalances.get(tx.id) ?? 0;
+                    const displayDesc =
+                      maskPrivateResidentNames && tx.type === 'recette' && tx.id.startsWith('tx-rec-')
+                        ? tx.description.replace(/\s*\([^)]*\)\s*$/, '')
+                        : tx.description;
                     return (
                       <tr key={tx.id}>
                         <td className="py-1.5 px-2 font-mono whitespace-nowrap">
                           {formatShortDate(tx.date, lang)}
                         </td>
                         <td className="py-1.5 px-2">
-                          <div className="font-semibold text-slate-900">{tx.description}</div>
+                          <div className="font-semibold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                            <span>{displayDesc}</span>
+                            {!isCarryOverTransaction(tx) && (
+                              <PaidOfficialStamp label="PAYÉ" size="pill" />
+                            )}
+                          </div>
                           <div className="text-[10px] text-slate-500">
                             {getCategoryLabel(tx.category, lang)} · {getPaymentMethodLabel(tx.paymentMethod, lang)}
                             {tx.referenceDoc ? ` · ${tx.referenceDoc}` : ''}
@@ -528,20 +558,23 @@ export const FinancialReportModal: React.FC<FinancialReportModalProps> = ({
             pour transparence auprès des copropriétaires du {building.buildingNumber}.
           </p>
           <div className="grid grid-cols-3 gap-4">
-            <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+            <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">
                 {lang === 'ar' ? 'أمين المال' : 'Le Trésorier'}
               </span>
+              <SyndicOfficialStamp building={building} variant="treasurer" compact />
               <span className="font-bold text-slate-900">{building.committee?.treasurer || '—'}</span>
             </div>
-            <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+            <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">
                 {lang === 'ar' ? 'المسؤول التقني' : 'Resp. Technique'}
               </span>
+              <SyndicOfficialStamp building={building} variant="technical" compact />
               <span className="font-bold text-slate-900">{building.committee?.technicalLead || '—'}</span>
             </div>
-            <div className="text-center border border-dashed border-slate-300 rounded p-3 h-24 flex flex-col justify-between">
+            <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">{t('syndicStamp')}</span>
+              <SyndicOfficialStamp building={building} variant="president" compact />
               <span className="font-bold text-slate-900">{building.syndicPresident}</span>
             </div>
           </div>

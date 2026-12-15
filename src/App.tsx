@@ -21,6 +21,9 @@ const AdminDashboard = lazy(() =>
 const ResidentEssentialPage = lazy(() =>
   import('./features/resident/ResidentEssentialPage').then((m) => ({ default: m.ResidentEssentialPage }))
 );
+const ResidentTreasuryPage = lazy(() =>
+  import('./features/resident/ResidentTreasuryPage').then((m) => ({ default: m.ResidentTreasuryPage }))
+);
 const ResidentIncidentsPage = lazy(() =>
   import('./features/resident/ResidentIncidentsPage').then((m) => ({ default: m.ResidentIncidentsPage }))
 );
@@ -183,6 +186,8 @@ const AppShell: React.FC = () => {
   const renderPage = () => {
     if (portal !== 'bureau' || !isBureau) {
       switch (currentTab) {
+        case 'treasury':
+          return <ResidentTreasuryPage />;
         case 'incidents':
           return <ResidentIncidentsPage onNavigateTab={(tab) => navigate(tab, 'resident')} />;
         case 'notices':

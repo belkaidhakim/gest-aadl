@@ -30,6 +30,7 @@ import {
 import { PaymentRecord } from '../../types';
 import { HallQrPosterModal } from '../../components/HallQrPosterModal';
 import { PrintModalShell, triggerPrintWithTitle } from '../../components/ui/PrintModalShell';
+import { PaidOfficialStamp, SyndicOfficialStamp } from '../../components/ui/OfficialStamps';
 import {
   formatDZD,
   formatDateFr,
@@ -1186,9 +1187,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 {data.building.wilaya} · {data.building.gestImmoAgency}
               </p>
             </div>
-            <div className="text-end font-mono text-[11px] text-slate-600">
+            <div className="text-end font-mono text-[11px] text-slate-600 space-y-1.5">
               <div className="font-bold text-slate-900">{formatMonthName(currentMonth, lang)}</div>
               <div>{formatDateFr(new Date().toISOString(), lang)}</div>
+              <PaidOfficialStamp label="PAYÉ" subLabel="COMPTES & DÉPENSES CERTIFIÉS" size="md" />
             </div>
           </div>
 
@@ -1249,7 +1251,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {operatingExpenses > 0 ? Math.round((sl.value / operatingExpenses) * 100) : 0}%
                         </td>
                         <td className="py-1.5 px-3 text-end font-mono font-bold">
-                          {formatDZD(sl.value, 'fr')}
+                          <span className="inline-flex items-center justify-end gap-2">
+                            <PaidOfficialStamp label="PAYÉ" size="pill" />
+                            <span>{formatDZD(sl.value, 'fr')}</span>
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -1286,16 +1291,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           )}
 
           <div className="pt-4 border-t border-slate-200 grid grid-cols-3 gap-4 text-[11px] print-avoid-break">
-            <div className="text-center border border-dashed border-slate-300 rounded p-2.5 h-20 flex flex-col justify-between">
+            <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">Le Trésorier</span>
+              <SyndicOfficialStamp building={data.building} variant="treasurer" compact />
               <span className="font-bold text-slate-900">{data.building.committee?.treasurer || '—'}</span>
             </div>
-            <div className="text-center border border-dashed border-slate-300 rounded p-2.5 h-20 flex flex-col justify-between">
+            <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">Resp. Technique</span>
+              <SyndicOfficialStamp building={data.building} variant="technical" compact />
               <span className="font-bold text-slate-900">{data.building.committee?.technicalLead || '—'}</span>
             </div>
-            <div className="text-center border border-dashed border-slate-300 rounded p-2.5 h-20 flex flex-col justify-between">
+            <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">Le Président</span>
+              <SyndicOfficialStamp building={data.building} variant="president" compact />
               <span className="font-bold text-slate-900">{data.building.syndicPresident}</span>
             </div>
           </div>
