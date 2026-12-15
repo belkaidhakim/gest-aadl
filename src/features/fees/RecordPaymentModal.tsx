@@ -31,8 +31,8 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
   const initialAptId = editingPayment
     ? editingPayment.apartmentId
     : defaultApt
-    ? defaultApt.id
-    : data.apartments[0]?.id || '';
+      ? defaultApt.id
+      : data.apartments[0]?.id || '';
   const [selectedAptId, setSelectedAptId] = useState<string>(initialAptId);
   const [month, setMonth] = useState<string>(editingPayment ? editingPayment.month : currentMonth);
   const [amount, setAmount] = useState<number>(() => {
@@ -226,15 +226,28 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex items-center justify-between gap-1.5 mb-1">
                 <label className="text-slate-700 dark:text-slate-300 font-medium">
                   {t('amountDzdLabel')}
                 </label>
+                {amount > 0 && amount % 50 !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAmount(Math.max(50, Math.round(amount / 50) * 50))}
+                    className="text-[10px] font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 underline cursor-pointer"
+                  >
+                    {lang === 'ar'
+                      ? `تقريب (${Math.max(50, Math.round(amount / 50) * 50)})`
+                      : `Arrondir (${Math.max(50, Math.round(amount / 50) * 50)})`}
+                  </button>
+                )}
               </div>
               <input
                 type="number"
-                value={amount}
-                onChange={(e) => setAmount(Number(e.target.value))}
+                min="1"
+                step="any"
+                value={amount === 0 ? '' : amount}
+                onChange={(e) => setAmount(e.target.value === '' ? 0 : Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
                 required
               />
@@ -247,11 +260,10 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
                 key={preset}
                 type="button"
                 onClick={() => setAmount(preset)}
-                className={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer transition-colors ${
-                  amount === preset
-                    ? 'bg-emerald-600 text-white font-bold'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
-                }`}
+                className={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer transition-colors ${amount === preset
+                  ? 'bg-emerald-600 text-white font-bold'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+                  }`}
               >
                 {formatDZD(preset, lang)}
               </button>
@@ -336,11 +348,10 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
               </button>
               <button
                 type="submit"
-                className={`px-4 py-2 font-semibold text-white rounded-lg shadow-sm cursor-pointer ${
-                  editingPayment
-                    ? 'bg-amber-600 hover:bg-amber-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
+                className={`px-4 py-2 font-semibold text-white rounded-lg shadow-sm cursor-pointer ${editingPayment
+                  ? 'bg-amber-600 hover:bg-amber-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
               >
                 {editingPayment ? t('save') : t('validatePayment')} ({formatDZD(amount, lang)})
               </button>

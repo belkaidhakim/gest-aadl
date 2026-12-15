@@ -625,11 +625,10 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
               <button
                 key={tab.id}
                 onClick={() => setSubTab(tab.id)}
-                className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${
-                  subTab === tab.id
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
+                className={`px-3.5 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${subTab === tab.id
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400'
+                  }`}
               >
                 {tab.icon}
                 <span>{tab.label}</span>
@@ -923,9 +922,8 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                       </span>
                     </div>
                     <span
-                      className={`font-mono font-extrabold text-sm tabular-nums ${
-                        item.net >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'
-                      }`}
+                      className={`font-mono font-extrabold text-sm tabular-nums ${item.net >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'
+                        }`}
                     >
                       {formatDZD(item.net, lang)}
                     </span>
@@ -963,11 +961,10 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                     return (
                       <div
                         key={al.category}
-                        className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
-                          over
-                            ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60'
-                            : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60'
-                        }`}
+                        className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${over
+                          ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60'
+                          : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60'
+                          }`}
                       >
                         <div className="min-w-0">
                           <div className="font-bold text-slate-900 dark:text-white truncate">
@@ -978,9 +975,8 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                           </div>
                         </div>
                         <span
-                          className={`font-mono font-extrabold px-2 py-1 rounded-lg text-xs shrink-0 ${
-                            over ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'
-                          }`}
+                          className={`font-mono font-extrabold px-2 py-1 rounded-lg text-xs shrink-0 ${over ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'
+                            }`}
                         >
                           {al.pct}%
                         </span>
@@ -1019,11 +1015,10 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                 <button
                   key={item.id}
                   onClick={() => setFilterType(item.id)}
-                  className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
-                    filterType === item.id
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
+                  className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${filterType === item.id
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                    }`}
                 >
                   {item.label}
                 </button>
@@ -1039,11 +1034,10 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                 <button
                   key={item.id}
                   onClick={() => setFilterFund(item.id)}
-                  className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
-                    filterFund === item.id
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
+                  className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${filterFund === item.id
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                    }`}
                 >
                   {item.label}
                 </button>
@@ -1081,11 +1075,10 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
             <button
               type="button"
               onClick={() => setOnlyMissingAttachment((p) => !p)}
-              className={`px-3 py-2 rounded-xl font-semibold border cursor-pointer ${
-                onlyMissingAttachment
-                  ? 'bg-amber-500 text-white border-amber-500'
-                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-              }`}
+              className={`px-3 py-2 rounded-xl font-semibold border cursor-pointer ${onlyMissingAttachment
+                ? 'bg-amber-500 text-white border-amber-500'
+                : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                }`}
             >
               {lang === 'ar' ? 'بدون مستند' : 'Sans justificatif'}
             </button>
@@ -1142,19 +1135,18 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                         </td>
                         <td className="py-3 px-4">
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              getTxFund(tx) === 'reserve'
-                                ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                            }`}
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${getTxFund(tx) === 'reserve'
+                              ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                              }`}
                           >
                             {getTxFund(tx) === 'reserve'
                               ? lang === 'ar'
                                 ? 'احتياط'
                                 : 'Réserve'
                               : lang === 'ar'
-                              ? 'جاري'
-                              : 'Courant'}
+                                ? 'جاري'
+                                : 'Courant'}
                           </span>
                         </td>
                         <td className="py-3 px-4">
@@ -1168,9 +1160,8 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                           )}
                         </td>
                         <td
-                          className={`py-3 px-4 text-end font-mono font-bold tabular-nums whitespace-nowrap ${
-                            isIncome ? 'text-emerald-600' : 'text-rose-600'
-                          }`}
+                          className={`py-3 px-4 text-end font-mono font-bold tabular-nums whitespace-nowrap ${isIncome ? 'text-emerald-600' : 'text-rose-600'
+                            }`}
                         >
                           {isIncome ? '+' : '-'} {formatDZD(tx.amountDZD, lang)}
                         </td>
@@ -1221,9 +1212,8 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                       <span className="text-rose-600">-{formatDZD(filteredTotals.expenses, lang)}</span>
                     </td>
                     <td
-                      className={`py-3 px-4 text-end font-mono tabular-nums whitespace-nowrap ${
-                        filteredTotals.net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600'
-                      }`}
+                      className={`py-3 px-4 text-end font-mono tabular-nums whitespace-nowrap ${filteredTotals.net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600'
+                        }`}
                     >
                       {formatDZD(filteredTotals.net, lang)}
                     </td>
@@ -1262,11 +1252,10 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                   <button
                     key={f.id}
                     onClick={() => setBudgetFundFilter(f.id)}
-                    className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${
-                      budgetFundFilter === f.id
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-500 dark:text-slate-400'
-                    }`}
+                    className={`px-3 py-1 rounded-lg font-semibold cursor-pointer ${budgetFundFilter === f.id
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400'
+                      }`}
                   >
                     {f.label}
                   </button>
@@ -1335,9 +1324,8 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
               <span className="text-slate-400 block">{lang === 'ar' ? 'الرصيد المتبقي' : 'Disponible / Écart'}</span>
               <strong
-                className={`text-base font-mono font-black mt-0.5 block ${
-                  totalBudgetPlanned - totalBudgetActual >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                }`}
+                className={`text-base font-mono font-black mt-0.5 block ${totalBudgetPlanned - totalBudgetActual >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                  }`}
               >
                 {formatDZD(totalBudgetPlanned - totalBudgetActual, lang)}
               </strong>
@@ -1426,19 +1414,18 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                           </select>
                         ) : (
                           <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
-                              item.fund === 'reserve'
-                                ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                                : 'bg-slate-200/70 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
-                            }`}
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${item.fund === 'reserve'
+                              ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                              : 'bg-slate-200/70 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+                              }`}
                           >
                             {item.fund === 'reserve'
                               ? lang === 'ar'
                                 ? 'احتياط'
                                 : 'Réserve'
                               : lang === 'ar'
-                              ? 'جاري'
-                              : 'Courant'}
+                                ? 'جاري'
+                                : 'Courant'}
                           </span>
                         )}
                       </div>
@@ -1448,7 +1435,7 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                           <input
                             type="number"
                             min={0}
-                            step={500}
+                            step="any"
                             value={budgetDraft[draftIndex].plannedAnnualDZD}
                             onChange={(e) => {
                               const next = [...budgetDraft];
@@ -1476,20 +1463,18 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                           </span>
                           <span className="text-slate-400">/ {formatDZD(item.plannedAnnualDZD, lang)}</span>
                           <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                              remaining < 0
-                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            }`}
+                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${remaining < 0
+                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                              : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                              }`}
                           >
                             {remaining >= 0
                               ? `${lang === 'ar' ? 'متبقي' : 'Reste'} ${formatDZD(remaining, lang)}`
                               : `${lang === 'ar' ? 'تجاوز' : 'Dépassé'} ${formatDZD(Math.abs(remaining), lang)}`}
                           </span>
                           <span
-                            className={`w-10 text-end font-bold ${
-                              isOver ? 'text-rose-600' : ratio >= 85 ? 'text-amber-600' : 'text-emerald-600'
-                            }`}
+                            className={`w-10 text-end font-bold ${isOver ? 'text-rose-600' : ratio >= 85 ? 'text-amber-600' : 'text-emerald-600'
+                              }`}
                           >
                             {ratio}%
                           </span>
@@ -1499,9 +1484,8 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
 
                     <div className="w-full bg-slate-200/80 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all ${
-                          isOver ? 'bg-rose-500' : ratio >= 85 ? 'bg-amber-500' : item.fund === 'reserve' ? 'bg-sky-500' : 'bg-emerald-600'
-                        }`}
+                        className={`h-full rounded-full transition-all ${isOver ? 'bg-rose-500' : ratio >= 85 ? 'bg-amber-500' : item.fund === 'reserve' ? 'bg-sky-500' : 'bg-emerald-600'
+                          }`}
                         style={{ width: `${Math.min(100, ratio)}%` }}
                       />
                     </div>
@@ -1534,23 +1518,21 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                       ? 'مدخول مالي'
                       : 'Recette encaissée'
                     : lang === 'ar'
-                    ? 'مصروف مالي'
-                    : 'Dépense réglée'}
+                      ? 'مصروف مالي'
+                      : 'Dépense réglée'}
                 </span>
                 <div
-                  className={`text-2xl font-black font-mono mt-0.5 ${
-                    selectedTx.type === 'recette' ? 'text-emerald-600' : 'text-rose-600'
-                  }`}
+                  className={`text-2xl font-black font-mono mt-0.5 ${selectedTx.type === 'recette' ? 'text-emerald-600' : 'text-rose-600'
+                    }`}
                 >
                   {selectedTx.type === 'recette' ? '+' : '-'} {formatDZD(selectedTx.amountDZD, lang)}
                 </div>
               </div>
               <span
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                  getTxFund(selectedTx) === 'reserve'
-                    ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
-                    : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                }`}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${getTxFund(selectedTx) === 'reserve'
+                  ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                  : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                  }`}
               >
                 {getTxFund(selectedTx) === 'reserve' ? t('reserveFund') : t('currentFund')}
               </span>

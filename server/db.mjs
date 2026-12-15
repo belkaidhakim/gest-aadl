@@ -165,6 +165,27 @@ export function getOrCreateSessionSecret() {
   return secret;
 }
 
+(function migrateStep50PlusOneOnce() {
+  try {
+    const done = db.prepare("SELECT value FROM meta WHERE key = 'fix_step50_plus1_amounts_v1'").get();
+    if (done?.value) return;
+    const txRows = db.prepare('SELECT building_id, id, amount_dzd, payload FROM transactions').all();
+    const updTx = db.prepare('UPDATE transactions SET amount_dzd = ?, payload = ? WHERE building_id = ? AND id = ?');
+    for (const r of txRows) {
+      const parsed = JSON.parse(r.payload);
+      const val = Number(parsed.amountDZD ?? r.amount_dzd);
+      if (Number.isInteger(val) && val > 50 && val % 50 === 1) {
+        const nextVal = val - 1;
+        parsed.amountDZD = nextVal;
+        updTx.run(nextVal, JSON.stringify(parsed), r.building_id, r.id);
+      }
+    }
+    db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('fix_step50_plus1_amounts_v1', '1')").run();
+  } catch {
+    // ignore if table empty
+  }
+})();
+
 function runInTransaction(fn) {
   db.exec('BEGIN');
   try {

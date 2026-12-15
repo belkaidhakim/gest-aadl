@@ -241,9 +241,10 @@ export const DeclarePaymentModal: React.FC<DeclarePaymentModalProps> = ({
               <input
                 type="number"
                 required
-                min={100}
-                value={amountDZD}
-                onChange={(e) => setAmountDZD(Number(e.target.value))}
+                min={1}
+                step="any"
+                value={amountDZD === 0 ? '' : amountDZD}
+                onChange={(e) => setAmountDZD(e.target.value === '' ? 0 : Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
               />
             </div>

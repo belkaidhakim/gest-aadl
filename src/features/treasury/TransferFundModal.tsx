@@ -142,15 +142,15 @@ export const TransferFundModal: React.FC<TransferFundModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
-                {t('amountDzdLabel')}
+                {lang === 'ar' ? 'مبلغ التحويل (دج) *' : 'Montant du virement (DZD) *'}
               </label>
               <input
                 type="number"
                 min="1"
-                step="500"
+                step="any"
                 required
-                value={amountDZD}
-                onChange={(e) => setAmountDZD(Number(e.target.value))}
+                value={amountDZD === 0 ? '' : amountDZD}
+                onChange={(e) => setAmountDZD(e.target.value === '' ? 0 : Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold text-sm"
               />
             </div>

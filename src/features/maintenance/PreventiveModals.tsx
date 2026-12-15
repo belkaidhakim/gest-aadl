@@ -155,7 +155,7 @@ export const NewPreventiveModal: React.FC<NewPreventiveModalProps> = ({
               <input
                 type="number"
                 min="0"
-                step="500"
+                step="any"
                 value={form.estimatedCostDZD}
                 onChange={(e) => setForm({ ...form, estimatedCostDZD: Number(e.target.value) })}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
@@ -263,7 +263,7 @@ export const CompletePreventiveModal: React.FC<CompletePreventiveModalProps> = (
               <input
                 type="number"
                 min="0"
-                step="100"
+                step="any"
                 value={form.costDZD}
                 onChange={(e) => setForm({ ...form, costDZD: Number(e.target.value) })}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"

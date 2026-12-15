@@ -243,10 +243,10 @@ export const FeesPage: React.FC<FeesPageProps> = ({
         apt.occupancy === 'vacant'
           ? 'Non habité'
           : totalAptAmount >= standardFee && standardFee > 0
-          ? 'Payé'
-          : totalAptAmount > 0
-          ? 'Partiel'
-          : 'Impayé',
+            ? 'Payé'
+            : totalAptAmount > 0
+              ? 'Partiel'
+              : 'Impayé',
         latestPayment ? totalAptAmount : 0,
         latestPayment ? aptPayments.map((p) => p.receiptNumber).join(' / ') : '',
         latestPayment ? latestPayment.paymentDate.slice(0, 10) : '',
@@ -421,32 +421,29 @@ export const FeesPage: React.FC<FeesPageProps> = ({
             <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-medium">
               <button
                 onClick={() => setViewMode('period')}
-                className={`px-2.5 py-1.5 rounded-lg cursor-pointer ${
-                  viewMode === 'period'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold'
-                    : 'text-slate-500'
-                }`}
+                className={`px-2.5 py-1.5 rounded-lg cursor-pointer ${viewMode === 'period'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold'
+                  : 'text-slate-500'
+                  }`}
               >
                 {t('byPeriod')}
               </button>
               <button
                 onClick={() => setViewMode('multi_year')}
-                className={`px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1 ${
-                  viewMode === 'multi_year'
-                    ? 'bg-emerald-600 text-white shadow-sm font-semibold'
-                    : 'text-slate-500'
-                }`}
+                className={`px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1 ${viewMode === 'multi_year'
+                  ? 'bg-emerald-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-500'
+                  }`}
               >
                 <History className="w-3.5 h-3.5" />
                 <span>{t('multiYearArrears')}</span>
               </button>
               <button
                 onClick={() => setViewMode('special_calls')}
-                className={`px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1 ${
-                  viewMode === 'special_calls'
-                    ? 'bg-sky-600 text-white shadow-sm font-semibold'
-                    : 'text-slate-500'
-                }`}
+                className={`px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-1 ${viewMode === 'special_calls'
+                  ? 'bg-sky-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-500'
+                  }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>
@@ -545,11 +542,10 @@ export const FeesPage: React.FC<FeesPageProps> = ({
               <span className="text-xs text-rose-800 dark:text-rose-300 font-medium block">
                 {viewMode === 'multi_year'
                   ? t('cumulativeArrears')
-                  : `${t('remainingToCollect')} (${unpaidApartments.length} ${lang === 'ar' ? 'غير مسدد' : 'impayés'}${
-                      partialApts.length > 0
-                        ? ` + ${partialApts.length} ${lang === 'ar' ? 'جزئي' : 'partiels'}`
-                        : ''
-                    })`}
+                  : `${t('remainingToCollect')} (${unpaidApartments.length} ${lang === 'ar' ? 'غير مسدد' : 'impayés'}${partialApts.length > 0
+                    ? ` + ${partialApts.length} ${lang === 'ar' ? 'جزئي' : 'partiels'}`
+                    : ''
+                  })`}
               </span>
               <span className="text-xl font-bold font-mono text-rose-700 dark:text-rose-300 tabular-nums">
                 {formatDZD(viewMode === 'multi_year' ? totalCumulativeArrears : totalRemaining, lang)}
@@ -781,21 +777,19 @@ export const FeesPage: React.FC<FeesPageProps> = ({
             <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-medium">
               <button
                 onClick={() => setStatusFilter('all')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer ${
-                  statusFilter === 'all'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${statusFilter === 'all'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400'
+                  }`}
               >
                 {t('all')} ({data.apartments.length})
               </button>
               <button
                 onClick={() => setStatusFilter('paid')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 ${
-                  statusFilter === 'paid'
-                    ? 'bg-emerald-600 text-white shadow-sm font-semibold'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 ${statusFilter === 'paid'
+                  ? 'bg-emerald-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400'
+                  }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>
@@ -808,11 +802,10 @@ export const FeesPage: React.FC<FeesPageProps> = ({
               </button>
               <button
                 onClick={() => setStatusFilter('partial')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 ${
-                  statusFilter === 'partial'
-                    ? 'bg-amber-600 text-white shadow-sm font-semibold'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 ${statusFilter === 'partial'
+                  ? 'bg-amber-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400'
+                  }`}
               >
                 <Clock className="w-3.5 h-3.5" />
                 <span>
@@ -820,21 +813,20 @@ export const FeesPage: React.FC<FeesPageProps> = ({
                   {viewMode === 'period'
                     ? partialApts.length
                     : occupiedApts.filter((a) =>
-                        arrearsYears.some((y) => {
-                          const p = getAptYearPaid(a.id, y);
-                          return p > 0 && p < standardFee;
-                        })
-                      ).length}
+                      arrearsYears.some((y) => {
+                        const p = getAptYearPaid(a.id, y);
+                        return p > 0 && p < standardFee;
+                      })
+                    ).length}
                   )
                 </span>
               </button>
               <button
                 onClick={() => setStatusFilter('unpaid')}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 ${
-                  statusFilter === 'unpaid'
-                    ? 'bg-rose-600 text-white shadow-sm font-semibold'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer flex items-center gap-1.5 ${statusFilter === 'unpaid'
+                  ? 'bg-rose-600 text-white shadow-sm font-semibold'
+                  : 'text-slate-600 dark:text-slate-400'
+                  }`}
               >
                 <XCircle className="w-3.5 h-3.5" />
                 <span>
@@ -1269,9 +1261,15 @@ export const FeesPage: React.FC<FeesPageProps> = ({
                   <input
                     type="number"
                     required
-                    min={100}
-                    value={callForm.amountPerApartmentDZD}
-                    onChange={(e) => setCallForm({ ...callForm, amountPerApartmentDZD: Number(e.target.value) })}
+                    min={1}
+                    step="any"
+                    value={callForm.amountPerApartmentDZD === 0 ? '' : callForm.amountPerApartmentDZD}
+                    onChange={(e) =>
+                      setCallForm({
+                        ...callForm,
+                        amountPerApartmentDZD: e.target.value === '' ? 0 : Number(e.target.value),
+                      })
+                    }
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono font-bold"
                   />
                 </div>

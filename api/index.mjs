@@ -262,6 +262,72 @@ async function ensureInitialized(sql) {
       }
     }
 
+    // One-time repair of +1 DZD offset caused by HTML5 min="1" step="50" / step="500" bug
+    const roundStepFixLock = await sql`
+      INSERT INTO gest_meta (key, value)
+      VALUES ('fix_step50_plus1_amounts_v1', '1')
+      ON CONFLICT (key) DO NOTHING
+      RETURNING key
+    `;
+    if (roundStepFixLock.length > 0) {
+      const allBldgs = await sql`SELECT id, payload FROM gest_buildings`;
+      for (const row of allBldgs) {
+        const state = parsePayload(row.payload);
+        if (!state) continue;
+        let fixedCount = 0;
+        const fixAmt = (n) => {
+          const val = Number(n);
+          if (Number.isInteger(val) && val > 50 && val % 50 === 1) {
+            fixedCount += 1;
+            return val - 1;
+          }
+          return val;
+        };
+        const nextTransactions = (state.transactions || []).map((tx) => {
+          const nextAmt = fixAmt(tx.amountDZD);
+          return nextAmt !== tx.amountDZD ? { ...tx, amountDZD: nextAmt } : tx;
+        });
+        const nextPayments = (state.payments || []).map((p) => {
+          const nextAmt = fixAmt(p.amountDZD);
+          return nextAmt !== p.amountDZD ? { ...p, amountDZD: nextAmt } : p;
+        });
+        const nextIncidents = (state.incidents || []).map((inc) => {
+          let changed = false;
+          const quotes = (inc.quotes || []).map((q) => {
+            const nextQ = fixAmt(q.amountDZD);
+            if (nextQ !== q.amountDZD) {
+              changed = true;
+              return { ...q, amountDZD: nextQ };
+            }
+            return q;
+          });
+          return changed ? { ...inc, quotes } : inc;
+        });
+        if (fixedCount > 0) {
+          const nextState = {
+            ...state,
+            transactions: nextTransactions,
+            payments: nextPayments,
+            incidents: nextIncidents,
+          };
+          await sql`
+            UPDATE gest_buildings
+            SET payload = ${JSON.stringify(nextState)}::jsonb, updated_at = ${new Date().toISOString()}
+            WHERE id = ${row.id}
+          `;
+          await writeAuditLog(
+            sql,
+            row.id,
+            { fullName: 'Système', role: 'president' },
+            'FIX_ROUND_AMOUNTS',
+            'treasury',
+            row.id,
+            `Arrondi automatique de ${fixedCount} montant(s) décalé(s) de +1 DZD`
+          );
+        }
+      }
+    }
+
     // One-time sync of notice not-01 to reflect resolved elevator status (2/2 operational)
     const noticeSyncLock = await sql`
       INSERT INTO gest_meta (key, value)
@@ -441,9 +507,9 @@ function verifyIncidentChatAccess(request, actor, buildingId, incId, sessionSecr
   const claims = verifyToken(String(headerToken).trim(), sessionSecret);
   return Boolean(
     claims &&
-      claims.type === 'incident_chat' &&
-      claims.incId === incId &&
-      (!claims.buildingId || claims.buildingId === buildingId)
+    claims.type === 'incident_chat' &&
+    claims.incId === incId &&
+    (!claims.buildingId || claims.buildingId === buildingId)
   );
 }
 
@@ -470,10 +536,10 @@ function sanitizeDataForResident(data) {
       },
       tenant: apt.tenant
         ? {
-            name: apt.tenant.name,
-            phone: maskPhone(apt.tenant.phone),
-            startDate: apt.tenant.startDate,
-          }
+          name: apt.tenant.name,
+          phone: maskPhone(apt.tenant.phone),
+          startDate: apt.tenant.startDate,
+        }
         : undefined,
     })),
     incidents: (data.incidents || []).map(sanitizeIncidentForPublic),
@@ -740,17 +806,17 @@ function reconcileCommitteeStateServer(building, apartments) {
       presApt?.id === apt.id
         ? 'president'
         : treasApt?.id === apt.id
-        ? 'treasurer'
-        : techApt?.id === apt.id
-        ? 'technical'
-        : undefined;
+          ? 'treasurer'
+          : techApt?.id === apt.id
+            ? 'technical'
+            : undefined;
     if (!matchedRole) return apt;
     const rolePhone =
       matchedRole === 'president'
         ? nextPresPhone
         : matchedRole === 'treasurer'
-        ? nextTreasPhone
-        : nextTechPhone;
+          ? nextTreasPhone
+          : nextTechPhone;
     return {
       ...apt,
       resident: {
@@ -883,10 +949,10 @@ function applyApartmentUpdateServer(updatedAptInput, building, apartments) {
   const previousRole = wasPresident
     ? 'president'
     : wasTreasurer
-    ? 'treasurer'
-    : wasTech
-    ? 'technical'
-    : undefined;
+      ? 'treasurer'
+      : wasTech
+        ? 'technical'
+        : undefined;
 
   const explicitlyRemoved = updatedAptInput.resident?.isSyndicMember === false;
   const desiredRole = explicitlyRemoved
@@ -1230,8 +1296,8 @@ export default {
           actor.role === 'resident'
             ? sanitizeDataForResident(state)
             : state
-            ? { ...state, incidents: (state.incidents || []).map(stripIncidentSecretsForBureau) }
-            : null;
+              ? { ...state, incidents: (state.incidents || []).map(stripIncidentSecretsForBureau) }
+              : null;
         return jsonResponse({
           role: actor.role,
           buildingId,
@@ -1501,15 +1567,15 @@ export default {
         const linkedPaymentId = txId.startsWith('tx-rec-') ? txId.slice(7) : null;
         const nextPayments = linkedPaymentId
           ? (state.payments || []).map((p) =>
-              p.id === linkedPaymentId
-                ? {
-                    ...p,
-                    amountDZD: updatedTx.amountDZD,
-                    paymentMethod: updatedTx.paymentMethod || p.paymentMethod,
-                    paymentDate: updatedTx.date || p.paymentDate,
-                  }
-                : p
-            )
+            p.id === linkedPaymentId
+              ? {
+                ...p,
+                amountDZD: updatedTx.amountDZD,
+                paymentMethod: updatedTx.paymentMethod || p.paymentMethod,
+                paymentDate: updatedTx.date || p.paymentDate,
+              }
+              : p
+          )
           : state.payments || [];
         await saveBuildingState(sql, buildingId, {
           ...state,
@@ -1917,10 +1983,10 @@ export default {
         const senderName = isBureauSender
           ? actor.fullName
           : rawSender.length >= 2
-          ? rawSender
-          : aptNum
-          ? `Résident (${aptNum})`
-          : 'Résident';
+            ? rawSender
+            : aptNum
+              ? `Résident (${aptNum})`
+              : 'Résident';
 
         const newMessage = {
           id: `msg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
@@ -2175,21 +2241,21 @@ export default {
           body.status === 'resolu'
             ? `Panne résolue${body.resolutionNotes ? ` : ${body.resolutionNotes}` : '.'}`
             : body.status === 'en_cours'
-            ? 'Signalement pris en charge — intervention en cours.'
-            : null;
+              ? 'Signalement pris en charge — intervention en cours.'
+              : null;
         const nextIncidents = (state.incidents || []).map((inc) => {
           if (inc.id !== incId) return inc;
           const nextMessages = statusMsgText
             ? [
-                ...(inc.messages || []),
-                {
-                  id: `msg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-                  senderRole: actor.role,
-                  senderName: actor.fullName,
-                  text: statusMsgText,
-                  timestamp: new Date().toISOString(),
-                },
-              ].slice(-200)
+              ...(inc.messages || []),
+              {
+                id: `msg-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+                senderRole: actor.role,
+                senderName: actor.fullName,
+                text: statusMsgText,
+                timestamp: new Date().toISOString(),
+              },
+            ].slice(-200)
             : inc.messages || [];
           updatedInc = {
             ...inc,
@@ -2214,8 +2280,8 @@ export default {
               updatedInc.category === 'ascenseur'
                 ? 'Maintenance Ascenseurs'
                 : updatedInc.category === 'surpresseur_eau'
-                ? 'Réparation Bâche à Eau / Surpresseur'
-                : 'Achat Fournitures & Ampoules',
+                  ? 'Réparation Bâche à Eau / Surpresseur'
+                  : 'Achat Fournitures & Ampoules',
             amountDZD: Number(body.actualCost),
             description: `Réparation clôturée : ${updatedInc.title}`,
             paymentMethod: 'Espèces',
@@ -2288,10 +2354,10 @@ export default {
               updatedTask.equipment === 'ascenseur'
                 ? 'Maintenance Ascenseurs'
                 : updatedTask.equipment === 'surpresseur_eau'
-                ? 'Réparation Bâche à Eau / Surpresseur'
-                : updatedTask.equipment === 'porte_interphone'
-                ? 'Serrurerie & Interphone'
-                : 'Achat Fournitures & Ampoules',
+                  ? 'Réparation Bâche à Eau / Surpresseur'
+                  : updatedTask.equipment === 'porte_interphone'
+                    ? 'Serrurerie & Interphone'
+                    : 'Achat Fournitures & Ampoules',
             amountDZD: Number(body.costDZD),
             description: `Entretien préventif : ${updatedTask.title} (${body.performedBy})`,
             paymentMethod: 'Espèces',
@@ -2396,10 +2462,10 @@ export default {
             endDate: patch.endDate ?? v.endDate,
             options: Array.isArray(patch.options)
               ? patch.options.map((po, idx) => ({
-                  id: po.id || v.options[idx]?.id || `opt-${idx + 1}`,
-                  label: po.label,
-                  votes: v.options.find((vo) => vo.id === po.id)?.votes ?? po.votes ?? 0,
-                }))
+                id: po.id || v.options[idx]?.id || `opt-${idx + 1}`,
+                label: po.label,
+                votes: v.options.find((vo) => vo.id === po.id)?.votes ?? po.votes ?? 0,
+              }))
               : v.options,
           };
           return updatedVote;

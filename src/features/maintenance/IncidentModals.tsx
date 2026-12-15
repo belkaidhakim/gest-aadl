@@ -200,9 +200,11 @@ export const NewIncidentModal: React.FC<NewIncidentModalProps> = ({
               <input
                 type="number"
                 min="0"
-                step="500"
-                value={form.estimatedCostDZD}
-                onChange={(e) => setForm({ ...form, estimatedCostDZD: Number(e.target.value) })}
+                step="any"
+                value={form.estimatedCostDZD === 0 ? '' : form.estimatedCostDZD}
+                onChange={(e) =>
+                  setForm({ ...form, estimatedCostDZD: e.target.value === '' ? 0 : Number(e.target.value) })
+                }
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
               />
             </div>
@@ -336,10 +338,10 @@ export const AddQuoteModal: React.FC<AddQuoteModalProps> = ({
             <input
               type="number"
               min="1"
-              step="500"
+              step="any"
               required
-              value={amountDZD}
-              onChange={(e) => setAmountDZD(Number(e.target.value))}
+              value={amountDZD === 0 ? '' : amountDZD}
+              onChange={(e) => setAmountDZD(e.target.value === '' ? 0 : Number(e.target.value))}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
             />
           </div>
@@ -429,9 +431,9 @@ export const ResolveIncidentModal: React.FC<ResolveIncidentModalProps> = ({
             <input
               type="number"
               min="0"
-              step="100"
-              value={actualCost}
-              onChange={(e) => setActualCost(Number(e.target.value))}
+              step="any"
+              value={actualCost === 0 ? '' : actualCost}
+              onChange={(e) => setActualCost(e.target.value === '' ? 0 : Number(e.target.value))}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
             />
             <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">

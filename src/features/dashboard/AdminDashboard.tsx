@@ -1087,9 +1087,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <input
                   type="number"
                   min={0}
-                  step={1000}
-                  value={reserveTargetInput}
-                  onChange={(e) => setReserveTargetInput(Number(e.target.value) || 0)}
+                  step="any"
+                  value={reserveTargetInput === 0 ? '' : reserveTargetInput}
+                  onChange={(e) => setReserveTargetInput(e.target.value === '' ? 0 : Number(e.target.value))}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold text-sm"
                   required
                 />

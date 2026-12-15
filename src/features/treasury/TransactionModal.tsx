@@ -340,16 +340,43 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
-                {t('amountDzdLabel')}
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-slate-700 dark:text-slate-300 font-semibold">
+                  {form.type === 'recette'
+                    ? t('amountDzdLabel')
+                    : lang === 'ar'
+                    ? 'مبلغ المصروف (دج) *'
+                    : 'Montant de la dépense (DZD) *'}
+                </label>
+                {form.amountDZD > 0 && form.amountDZD % 50 !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        amountDZD: Math.max(50, Math.round(prev.amountDZD / 50) * 50),
+                      }))
+                    }
+                    className="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 underline cursor-pointer"
+                  >
+                    {lang === 'ar'
+                      ? `تقريب إلى ${Math.max(50, Math.round(form.amountDZD / 50) * 50)}`
+                      : `Arrondir (${Math.max(50, Math.round(form.amountDZD / 50) * 50)} DZD)`}
+                  </button>
+                )}
+              </div>
               <input
                 type="number"
                 min="1"
-                step="50"
+                step="any"
                 required
-                value={form.amountDZD}
-                onChange={(e) => setForm({ ...form, amountDZD: Number(e.target.value) })}
+                value={form.amountDZD === 0 ? '' : form.amountDZD}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    amountDZD: e.target.value === '' ? 0 : Number(e.target.value),
+                  })
+                }
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold text-sm"
               />
             </div>
