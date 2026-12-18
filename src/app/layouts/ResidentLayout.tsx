@@ -12,6 +12,8 @@ import {
   Wrench,
   Megaphone,
   Phone,
+  KeyRound,
+  LogOut,
 } from 'lucide-react';
 import { useAppStore } from '../../stores/AppStore';
 import { useI18n } from '../../i18n';
@@ -25,6 +27,7 @@ interface ResidentLayoutProps {
   onToggleTheme: () => void;
   onOpenAuthModal: () => void;
   onOpenSearch: () => void;
+  onOpenMyApartment?: () => void;
   children: React.ReactNode;
 }
 
@@ -35,10 +38,20 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
   onToggleTheme,
   onOpenAuthModal,
   onOpenSearch,
+  onOpenMyApartment,
   children,
 }) => {
   const { lang, toggleLang, t } = useI18n();
-  const { data, buildings, activeBuildingId, switchBuilding, isBureau } = useAppStore();
+  const {
+    data,
+    buildings,
+    activeBuildingId,
+    switchBuilding,
+    isBureau,
+    isResidentUnlocked,
+    residentSession,
+    lockResidentSession,
+  } = useAppStore();
 
   const openIncidentsCount = data.incidents.filter((i) => i.status !== 'resolu').length;
   const hasUrgentIncident = data.incidents.some((i) => i.priority === 'urgente' && i.status !== 'resolu');
@@ -93,26 +106,28 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
                       {data.building.buildingNumber}
                     </span>
                   )}
-                  <span
-                    className={`hidden xl:inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      hasUrgentIncident
-                        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
-                        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
-                    }`}
-                  >
+                  {isResidentUnlocked && (
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        hasUrgentIncident ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
+                      className={`hidden xl:inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        hasUrgentIncident
+                          ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
                       }`}
-                    />
-                    {hasUrgentIncident
-                      ? lang === 'ar'
-                        ? 'تدخل جاري'
-                        : 'Intervention'
-                      : lang === 'ar'
-                      ? 'العمارة تعمل جيداً'
-                      : 'Opérationnel'}
-                  </span>
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          hasUrgentIncident ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'
+                        }`}
+                      />
+                      {hasUrgentIncident
+                        ? lang === 'ar'
+                          ? 'تدخل جاري'
+                          : 'Intervention'
+                        : lang === 'ar'
+                        ? 'العمارة تعمل جيداً'
+                        : 'Opérationnel'}
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[160px] sm:max-w-xs">
                   {data.building.residenceName}
@@ -136,67 +151,99 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
             )}
           </div>
 
-          {/* Segmented Desktop Navigation */}
-          <nav
-            aria-label={lang === 'ar' ? 'القائمة الرئيسية للساكن' : 'Navigation portail résident'}
-            className="hidden md:flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/70 p-1 rounded-2xl border border-slate-200/70 dark:border-slate-700/70"
-          >
-            {tabs.map((tab) => {
-              const active = currentTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => onNavigate(tab.id, 'resident')}
-                  className={`px-3.5 py-1.5 text-xs sm:text-[13px] font-medium rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
-                    active
-                      ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 font-bold shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <span className={active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}>
-                    {tab.icon}
-                  </span>
-                  <span>{tab.label}</span>
-                  {tab.badge !== undefined && tab.badge > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
-                        tab.urgent
-                          ? 'bg-rose-500 text-white'
-                          : active
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
-                      }`}
-                    >
-                      {tab.badge}
+          {/* Segmented Desktop Navigation — only shown once Adhérent unlocks with PIN */}
+          {isResidentUnlocked && (
+            <nav
+              aria-label={lang === 'ar' ? 'القائمة الرئيسية للساكن' : 'Navigation portail résident'}
+              className="hidden md:flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/70 p-1 rounded-2xl border border-slate-200/70 dark:border-slate-700/70"
+            >
+              {tabs.map((tab) => {
+                const active = currentTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => onNavigate(tab.id, 'resident')}
+                    className={`px-3.5 py-1.5 text-xs sm:text-[13px] font-medium rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
+                      active
+                        ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 font-bold shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <span className={active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}>
+                      {tab.icon}
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+                    <span>{tab.label}</span>
+                    {tab.badge !== undefined && tab.badge > 0 && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                          tab.urgent
+                            ? 'bg-rose-500 text-white'
+                            : active
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Controls */}
           <div className="flex items-center gap-2 shrink-0">
             <PwaInstallButton />
-            <button
-              onClick={onOpenSearch}
-              className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700 cursor-pointer"
-              title="Ctrl+K"
-            >
-              <Search className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'بحث...' : 'Rechercher'}</span>
-              <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                Ctrl+K
-              </kbd>
-            </button>
 
-            <button
-              onClick={onOpenSearch}
-              aria-label={lang === 'ar' ? 'بحث' : 'Rechercher'}
-              className="lg:hidden p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <Search className="w-4 h-4" />
-            </button>
+            {isResidentUnlocked && residentSession && (
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={onOpenMyApartment}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 cursor-pointer"
+                  title={lang === 'ar' ? 'فضاء شقتي' : 'Mon Logement'}
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>{residentSession.summary.apartment.number}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    lockResidentSession();
+                    onNavigate('dashboard', 'resident');
+                  }}
+                  title={lang === 'ar' ? 'قفل الجلسة' : 'Verrouiller / Quitter'}
+                  className="p-1.5 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-200/70 dark:border-slate-700 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {isResidentUnlocked && (
+              <>
+                <button
+                  onClick={onOpenSearch}
+                  className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-700 cursor-pointer"
+                  title="Ctrl+K"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'بحث...' : 'Rechercher'}</span>
+                  <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                    Ctrl+K
+                  </kbd>
+                </button>
+
+                <button
+                  onClick={onOpenSearch}
+                  aria-label={lang === 'ar' ? 'بحث' : 'Rechercher'}
+                  className="lg:hidden p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              </>
+            )}
 
             <button
               onClick={toggleLang}
@@ -271,37 +318,39 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
         </div>
       </footer>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around no-print">
-        {tabs.map((tab) => {
-          const active = currentTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => onNavigate(tab.id, 'resident')}
-              className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[10px] font-medium transition-colors cursor-pointer ${
-                active
-                  ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-bold'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-              {tab.badge !== undefined && tab.badge > 0 && (
-                <span
-                  className={`absolute top-1 end-2 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                    tab.urgent
-                      ? 'bg-rose-500 text-white'
-                      : 'bg-emerald-600 text-white'
-                  }`}
-                >
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+      {/* Mobile Bottom Nav — only shown once Adhérent unlocks with PIN */}
+      {isResidentUnlocked && (
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around no-print">
+          {tabs.map((tab) => {
+            const active = currentTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onNavigate(tab.id, 'resident')}
+                className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[10px] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-bold'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span
+                    className={`absolute top-1 end-2 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${
+                      tab.urgent
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-emerald-600 text-white'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 };

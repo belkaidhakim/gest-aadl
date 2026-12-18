@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyRound,
   CheckCircle2,
@@ -28,12 +28,25 @@ export const MyApartmentModal: React.FC<MyApartmentModalProps> = ({
   onOpenDeclarePayment,
 }) => {
   const { lang, t } = useI18n();
-  const { data, fetchMyApartmentByPin } = useAppStore();
+  const { data, fetchMyApartmentByPin, residentSession, lockResidentSession } = useAppStore();
 
-  const [apartmentId, setApartmentId] = useState<string>(data.apartments[0]?.id || '');
-  const [pin, setPin] = useState<string>('');
+  const [apartmentId, setApartmentId] = useState<string>(
+    residentSession?.apartmentId || data.apartments[0]?.id || ''
+  );
+  const [pin, setPin] = useState<string>(residentSession?.pin || '');
   const [loading, setLoading] = useState(false);
-  const [summary, setSummary] = useState<MyApartmentPrivateSummary | null>(null);
+  const [summary, setSummary] = useState<MyApartmentPrivateSummary | null>(
+    residentSession?.summary || null
+  );
+
+  useEffect(() => {
+    if (residentSession?.apartmentId && residentSession?.pin) {
+      fetchMyApartmentByPin(residentSession.apartmentId, residentSession.pin).then((res) => {
+        if (res) setSummary(res);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const currentPeriod = getCurrentMonthStr();
   const standardFee = data.building.standardMonthlyFeeDZD;
@@ -177,8 +190,10 @@ export const MyApartmentModal: React.FC<MyApartmentModalProps> = ({
                   onClick={() => {
                     setSummary(null);
                     setPin('');
+                    lockResidentSession();
+                    onClose();
                   }}
-                  title="Verrouiller"
+                  title={lang === 'ar' ? 'قفل الجلسة' : 'Verrouiller'}
                   className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600 cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />

@@ -33,14 +33,16 @@ export const ResidentNoticesPage: React.FC<ResidentNoticesPageProps> = ({
   onPrintHouseRules,
 }) => {
   const { lang, isRtl, t } = useI18n();
-  const { data, residentCastVote } = useAppStore();
+  const { data, residentCastVote, residentSession } = useAppStore();
 
   const [subTab, setSubTab] = useState<'notices' | 'assembly' | 'rules'>('notices');
   const [typeFilter, setTypeFilter] = useState<'all' | Notice['type']>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
-  const [votingAptId, setVotingAptId] = useState<string>(data.apartments[0]?.id || '');
-  const [votingPin, setVotingPin] = useState<string>('');
+  const [votingAptId, setVotingAptId] = useState<string>(
+    residentSession?.apartmentId || data.apartments[0]?.id || ''
+  );
+  const [votingPin, setVotingPin] = useState<string>(residentSession?.pin || '');
   const [castingVoteId, setCastingVoteId] = useState<string | null>(null);
 
   const filteredNotices = useMemo(() => {

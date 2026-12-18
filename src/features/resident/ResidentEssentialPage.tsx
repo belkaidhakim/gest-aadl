@@ -55,7 +55,7 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
   onViewReceipt,
 }) => {
   const { lang, isRtl, t } = useI18n();
-  const { data, reportResidentIncident, hasIncidentChatAccess } = useAppStore();
+  const { data, reportResidentIncident, hasIncidentChatAccess, residentSession } = useAppStore();
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isMyAptOpen, setIsMyAptOpen] = useState(false);
   const [isFinancialEditionOpen, setIsFinancialEditionOpen] = useState(false);
@@ -256,11 +256,17 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
               className="flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl shadow-sm transition-colors cursor-pointer"
             >
               <KeyRound className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'شقتي (PIN)' : 'Mon Logement (PIN)'}</span>
+              <span>
+                {residentSession
+                  ? `${lang === 'ar' ? 'شقتي' : 'Mon Logement'} · ${residentSession.summary.apartment.number}`
+                  : lang === 'ar'
+                  ? 'شقتي (PIN)'
+                  : 'Mon Logement (PIN)'}
+              </span>
             </button>
             <button
               type="button"
-              onClick={() => setDeclareAptId('')}
+              onClick={() => setDeclareAptId(residentSession?.apartmentId || '')}
               className="flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-sky-100 bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/40 rounded-xl transition-colors cursor-pointer"
             >
               <CreditCard className="w-4 h-4 text-sky-300" />

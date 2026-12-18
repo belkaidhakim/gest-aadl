@@ -97,6 +97,40 @@ import { useToast } from '../components/ui/ToastProvider';
 const LOCAL_BUILDINGS_KEY = 'gest_aadl_multi_buildings_v3';
 const RESIDENT_MSG_TOKENS_KEY = 'gest_aadl_resident_msg_tokens';
 const RESIDENT_CHAT_TOKENS_KEY = 'gest_aadl_incident_chat_tokens';
+const RESIDENT_PIN_SESSION_KEY = 'gest_aadl_resident_pin_session_v1';
+
+export interface ResidentPinSession {
+  buildingId: string;
+  apartmentId: string;
+  pin: string;
+  summary: MyApartmentPrivateSummary;
+}
+
+function loadResidentPinSession(): ResidentPinSession | null {
+  try {
+    const raw = sessionStorage.getItem(RESIDENT_PIN_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ResidentPinSession;
+    if (parsed && parsed.buildingId && parsed.apartmentId && parsed.pin && parsed.summary?.apartment) {
+      return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+function saveResidentPinSession(session: ResidentPinSession | null): void {
+  try {
+    if (!session) {
+      sessionStorage.removeItem(RESIDENT_PIN_SESSION_KEY);
+    } else {
+      sessionStorage.setItem(RESIDENT_PIN_SESSION_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // ignore
+  }
+}
 
 interface SavedIncidentChatGrant {
   chatToken: string;
@@ -278,6 +312,9 @@ interface AppStoreValue {
   recordSpecialCallContribution: (callId: string, contrib: SpecialCallContribution) => Promise<void>;
   deleteSpecialCallContribution: (callId: string, contribId: string) => Promise<void>;
   fetchMyApartmentByPin: (apartmentId: string, pin: string) => Promise<MyApartmentPrivateSummary | null>;
+  residentSession: ResidentPinSession | null;
+  isResidentUnlocked: boolean;
+  lockResidentSession: () => void;
   updateApartment: (apt: Apartment) => Promise<void>;
   updateBuilding: (building: BuildingInfo) => Promise<void>;
   resetFinancials: () => Promise<void>;
@@ -339,8 +376,21 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [serverConnected, setServerConnected] = useState<boolean>(false);
   const [isDefaultPassword, setIsDefaultPassword] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const [residentSessionState, setResidentSessionState] = useState<ResidentPinSession | null>(() =>
+    loadResidentPinSession()
+  );
 
   const isBureau = isBureauRole(role);
+  const residentSession =
+    residentSessionState && residentSessionState.buildingId === activeBuildingId
+      ? residentSessionState
+      : null;
+  const isResidentUnlocked = Boolean(residentSession);
+
+  const lockResidentSession = useCallback(() => {
+    setResidentSessionState(null);
+    saveResidentPinSession(null);
+  }, []);
 
   const persistLocal = useCallback((nextData: AppData, bId: string) => {
     setData(nextData);
@@ -2006,17 +2056,26 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const fetchMyApartmentByPin = useCallback(
     async (apartmentId: string, pin: string): Promise<MyApartmentPrivateSummary | null> => {
+      const cleanPin = pin.trim();
       if (serverConnected) {
-        const res = await fetchMyApartmentByPinRemote(activeBuildingId, apartmentId, pin.trim());
+        const res = await fetchMyApartmentByPinRemote(activeBuildingId, apartmentId, cleanPin);
         if (!res.ok || !res.data) {
           toast.error(res.error || 'Code PIN incorrect.');
           return null;
         }
+        const nextSession: ResidentPinSession = {
+          buildingId: activeBuildingId,
+          apartmentId,
+          pin: cleanPin,
+          summary: res.data,
+        };
+        setResidentSessionState(nextSession);
+        saveResidentPinSession(nextSession);
         return res.data;
       }
 
       const apt = data.apartments.find((a) => a.id === apartmentId);
-      if (!apt || (apt.residentPin && apt.residentPin !== pin.trim())) {
+      if (!apt || (apt.residentPin && apt.residentPin !== cleanPin)) {
         toast.error('Code PIN incorrect.');
         return null;
       }
@@ -2032,7 +2091,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           contributions: contribs,
         };
       });
-      return {
+      const localSummary: MyApartmentPrivateSummary = {
         apartment: {
           id: apt.id,
           number: apt.number,
@@ -2044,6 +2103,15 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         specialCalls: aptCalls,
         pendingDeclarations: (data.paymentDeclarations || []).filter((d) => d.apartmentId === apartmentId),
       };
+      const nextSession: ResidentPinSession = {
+        buildingId: activeBuildingId,
+        apartmentId,
+        pin: cleanPin,
+        summary: localSummary,
+      };
+      setResidentSessionState(nextSession);
+      saveResidentPinSession(nextSession);
+      return localSummary;
     },
     [data, serverConnected, activeBuildingId, toast]
   );
@@ -2242,6 +2310,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         recordSpecialCallContribution,
         deleteSpecialCallContribution,
         fetchMyApartmentByPin,
+        residentSession,
+        isResidentUnlocked,
+        lockResidentSession,
         updateApartment,
         updateBuilding,
         resetFinancials,

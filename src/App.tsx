@@ -13,10 +13,15 @@ import { RecordPaymentModal } from './features/fees/RecordPaymentModal';
 import { ReceiptModal } from './features/fees/ReceiptModal';
 import { QuitusModal } from './features/fees/QuitusModal';
 import { NoticePrintModal } from './features/governance/NoticePrintModal';
+import { MyApartmentModal } from './features/resident/MyApartmentModal';
+import { DeclarePaymentModal } from './features/resident/DeclarePaymentModal';
 import { canManageFinance, canManageSettings } from './utils/permissions';
 
 const AdminDashboard = lazy(() =>
   import('./features/dashboard/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const ResidentLandingGate = lazy(() =>
+  import('./features/resident/ResidentLandingGate').then((m) => ({ default: m.ResidentLandingGate }))
 );
 const ResidentEssentialPage = lazy(() =>
   import('./features/resident/ResidentEssentialPage').then((m) => ({ default: m.ResidentEssentialPage }))
@@ -69,6 +74,7 @@ const AppShell: React.FC = () => {
     data,
     role,
     isBureau,
+    isResidentUnlocked,
     isDefaultPassword,
     loading,
     refreshFromServer,
@@ -108,17 +114,22 @@ const AppShell: React.FC = () => {
   const [printUnpaid, setPrintUnpaid] = useState<{ month: string; unpaidApts: Apartment[] } | null>(null);
   const [printMinutes, setPrintMinutes] = useState<AssemblyMinutes | null>(null);
   const [printRules, setPrintRules] = useState<HouseRuleSection[] | null>(null);
+  const [isHeaderMyAptOpen, setIsHeaderMyAptOpen] = useState(false);
+  const [headerDeclareAptId, setHeaderDeclareAptId] = useState<string | null>(null);
+
+  const canUseGlobalSearch = (portal === 'bureau' && isBureau) || isResidentUnlocked;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (!canUseGlobalSearch) return;
         e.preventDefault();
         setIsSearchOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [canUseGlobalSearch]);
 
   const handleOpenNewPayment = useCallback(
     (apt?: Apartment) => {
@@ -185,6 +196,9 @@ const AppShell: React.FC = () => {
 
   const renderPage = () => {
     if (portal !== 'bureau' || !isBureau) {
+      if (!isResidentUnlocked) {
+        return <ResidentLandingGate />;
+      }
       switch (currentTab) {
         case 'treasury':
           return <ResidentTreasuryPage />;
@@ -297,10 +311,28 @@ const AppShell: React.FC = () => {
           isDark={isDark}
           onToggleTheme={() => setIsDark((p) => !p)}
           onOpenAuthModal={() => setIsAuthOpen(true)}
-          onOpenSearch={() => setIsSearchOpen(true)}
+          onOpenSearch={() => {
+            if (canUseGlobalSearch) setIsSearchOpen(true);
+          }}
+          onOpenMyApartment={() => setIsHeaderMyAptOpen(true)}
         >
           <Suspense fallback={<PageLoader />}>{renderPage()}</Suspense>
         </ResidentLayout>
+      )}
+
+      {isHeaderMyAptOpen && (
+        <MyApartmentModal
+          onClose={() => setIsHeaderMyAptOpen(false)}
+          onViewReceipt={(p) => setReceiptPayment(p)}
+          onOpenDeclarePayment={(aptId) => setHeaderDeclareAptId(aptId)}
+        />
+      )}
+
+      {headerDeclareAptId !== null && (
+        <DeclarePaymentModal
+          defaultApartmentId={headerDeclareAptId || undefined}
+          onClose={() => setHeaderDeclareAptId(null)}
+        />
       )}
 
       <CommandPalette
