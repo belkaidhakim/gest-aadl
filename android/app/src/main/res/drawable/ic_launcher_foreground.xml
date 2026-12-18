@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Main residential tower -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31,26h28c2.2,0 4,1.8 4,4v52h-36v-52c0,-2.2 1.8,-4 4,-4z" />
+    <!-- Secondary residential tower -->
+    <path
+        android:fillColor="#A7F3D0"
+        android:pathData="M67,44h13c1.6,0 3,1.4 3,3v35h-16z" />
+    <!-- Windows -->
+    <path android:fillColor="#059669" android:pathData="M35,33h7v7h-7z" />
+    <path android:fillColor="#059669" android:pathData="M48,33h7v7h-7z" />
+    <path android:fillColor="#059669" android:pathData="M35,45h7v7h-7z" />
+    <path android:fillColor="#059669" android:pathData="M48,45h7v7h-7z" />
+    <path android:fillColor="#059669" android:pathData="M35,57h7v7h-7z" />
+    <path android:fillColor="#059669" android:pathData="M48,57h7v7h-7z" />
+    <!-- Entrance Door -->
+    <path android:fillColor="#065F46" android:pathData="M41,70h8v12h-8z" />
+    <!-- Side tower windows -->
+    <path android:fillColor="#065F46" android:pathData="M72,50h6v5h-6z" />
+    <path android:fillColor="#065F46" android:pathData="M72,60h6v5h-6z" />
+    <path android:fillColor="#065F46" android:pathData="M72,70h6v5h-6z" />
+</vector>

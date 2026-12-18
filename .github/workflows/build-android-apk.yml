@@ -1,0 +1,88 @@
+name: Build Gest-E36 Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Prepare Release Signing Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/gest-e36-release.p12"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            echo "RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "RELEASE_STORE_PASSWORD=${ANDROID_KEYSTORE_PASSWORD:-geste36bouira}" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=${ANDROID_KEY_ALIAS:-geste36}" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-geste36bouira}" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storetype PKCS12 \
+              -alias geste36 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass geste36bouira \
+              -keypass geste36bouira \
+              -dname "CN=Gest-E36, OU=Cite 2000 Logements AADL, O=Syndic Batiment E36, L=Bouira, ST=Bouira, C=DZ"
+            echo "RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "RELEASE_STORE_PASSWORD=geste36bouira" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=geste36" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_PASSWORD=geste36bouira" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Signed Release APK
+        run: |
+          gradle -p android assembleRelease --no-daemon
+          cp android/app/build/outputs/apk/release/app-release.apk Gest-E36.apk
+          ls -lh Gest-E36.apk
+
+      - name: Upload Gest-E36.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gest-E36-APK
+          path: Gest-E36.apk
+
+      - name: Publish Gest-E36.apk to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.0.0
+          name: "Gest-E36 — Application Android Officielle (APK)"
+          body: |
+            Application Android officielle **Gest-E36** — Bâtiment E 36, Cité 2000 Logements AADL Bouira.
+            - Téléchargement direct : `Gest-E36.apk`
+            - Compatible Android 7.0 à Android 15+
+            - Impression native PDF A4 (Quittances, Quitus, Bilans & Dépenses, Avis), envoi de justificatifs photo BaridiMob/CCP, appels d'urgence et WhatsApp.
+          files: Gest-E36.apk
+          make_latest: true
+          prerelease: false
