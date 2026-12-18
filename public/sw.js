@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gest-aadl-v2-shell';
+const CACHE_NAME = 'gest-e36-v3-shell';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

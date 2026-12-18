@@ -46,7 +46,7 @@ import { useToast } from '../../components/ui/ToastProvider';
 import { CashflowBarChart, DonutChart, FloorCollectionChart } from '../../components/ui/Charts';
 import { AppTab } from '../../app/useRoute';
 import { isCarryOverTransaction, isInternalTransfer } from '../treasury/treasuryHelpers';
-import residenceHeroImg from '../../assets/images/aadl_residence_complex_1794390110787.jpg';
+import residenceHeroImg from '../../assets/images/cite_aadl_2000_bouira.jpg';
 
 interface AdminDashboardProps {
   onNavigateTab: (tab: AppTab) => void;
@@ -331,11 +331,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="absolute inset-0 z-0">
             <img
               src={residenceHeroImg}
-              alt="Cité AADL"
-              className="w-full h-full object-cover opacity-25"
+              alt="Cité AADL 2000 Logements Bouira"
+              className="w-full h-full object-cover object-center opacity-55"
               referrerPolicy="no-referrer"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-900/90 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-900/75 to-slate-900/20" />
           </div>
 
           <div className="relative z-10 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">

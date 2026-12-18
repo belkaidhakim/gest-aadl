@@ -43,7 +43,7 @@ import { IncidentChatDrawer } from '../../components/IncidentChatDrawer';
 import { ReportIncidentModal } from './ReportIncidentModal';
 import { DeclarePaymentModal } from './DeclarePaymentModal';
 import { MyApartmentModal } from './MyApartmentModal';
-import residenceHeroImg from '../../assets/images/aadl_residence_complex_1794390110787.jpg';
+import residenceHeroImg from '../../assets/images/cite_aadl_2000_bouira.jpg';
 
 interface ResidentEssentialPageProps {
   onNavigateTab: (tab: AppTab) => void;
@@ -204,11 +204,11 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
         <div className="absolute inset-0 z-0">
           <img
             src={residenceHeroImg}
-            alt="Cité AADL"
-            className="w-full h-full object-cover opacity-20"
+            alt="Cité AADL 2000 Logements Bouira"
+            className="w-full h-full object-cover object-center opacity-55"
             referrerPolicy="no-referrer"
           />
-          <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-900/95 to-emerald-950/75" />
+          <div className="absolute inset-0 bg-gradient-to-br from-slate-950/92 via-slate-900/78 to-slate-900/35" />
         </div>
 
         <div className="relative z-10 p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">

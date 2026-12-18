@@ -18,7 +18,7 @@ import { useAppStore } from '../../stores/AppStore';
 import { useToast } from '../../components/ui/ToastProvider';
 import { ReportIncidentModal } from './ReportIncidentModal';
 import { IncidentChatDrawer } from '../../components/IncidentChatDrawer';
-import residenceHeroImg from '../../assets/images/aadl_residence_complex_1794390110787.jpg';
+import residenceHeroImg from '../../assets/images/cite_aadl_2000_bouira.jpg';
 
 export const ResidentLandingGate: React.FC = () => {
   const { lang, t } = useI18n();
@@ -69,33 +69,33 @@ export const ResidentLandingGate: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 py-2">
-      {/* Minimal Building Welcome Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-md">
+      {/* Panoramic Building Welcome Banner — Cité AADL 2000 Logements Bouira */}
+      <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-lg min-h-[230px] sm:min-h-[280px] flex flex-col justify-end">
         <div className="absolute inset-0 z-0">
           <img
             src={residenceHeroImg}
-            alt="Cité AADL"
-            className="w-full h-full object-cover opacity-20"
+            alt="Cité AADL 2000 Logements Bouira"
+            className="w-full h-full object-cover object-center opacity-90"
             referrerPolicy="no-referrer"
           />
-          <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-slate-900/95 to-emerald-950/80" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/45 to-slate-900/10" />
         </div>
 
-        <div className="relative z-10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-sm border border-white/15 text-emerald-300 text-xs font-semibold">
+        <div className="relative z-10 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-2 drop-shadow-xs">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/20 text-emerald-300 text-xs font-bold">
               <Building2 className="w-3.5 h-3.5" />
-              {lang === 'ar' ? 'بوابة العمارة والمنخرطين' : 'Accueil Plateforme Copropriété'}
+              {lang === 'ar' ? 'منصة Gest-E36 — البويرة' : 'Plateforme Gest-E36 · Bouira'}
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
               {data.building.buildingNumber} — {data.building.residenceName}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300">
+            <p className="text-xs sm:text-sm text-slate-200 font-medium">
               {data.building.wilaya} · {data.building.ilot}
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/10 border border-white/15 text-xs text-emerald-200 shrink-0 self-start sm:self-center">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-950/70 backdrop-blur-md border border-white/20 text-xs text-emerald-200 shrink-0 self-start sm:self-end">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
               {lang === 'ar'

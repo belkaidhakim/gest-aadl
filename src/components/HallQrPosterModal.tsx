@@ -85,7 +85,7 @@ export const HallQrPosterModal: React.FC<HallQrPosterModalProps> = ({ building, 
 
         <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 space-y-1">
           <h2 className="text-base sm:text-lg font-extrabold text-emerald-950">
-            📱 PORTAIL NUMÉRIQUE DES RÉSIDENTS
+            📱 PORTAIL NUMÉRIQUE GEST-E36 — RÉSIDENTS
           </h2>
           <p className="text-sm font-bold text-emerald-800" dir="rtl">
             البوابة الرقمية لسكان العمارة — امسح رمز QR بهاتفك
@@ -97,7 +97,7 @@ export const HallQrPosterModal: React.FC<HallQrPosterModalProps> = ({ building, 
           <div className="p-3.5 bg-white border-4 border-slate-900 rounded-3xl shadow-sm inline-block">
             <img
               src={qrImageUrl}
-              alt="QR Code Portail Gest-AADL"
+              alt="QR Code Portail Gest-E36"
               className="w-48 h-48 sm:w-56 sm:h-56 object-contain"
             />
           </div>

@@ -3,7 +3,7 @@ export type Language = 'fr' | 'ar';
 export const translations = {
   fr: {
     // Common
-    appName: 'Gest-AADL',
+    appName: 'Gest-E36',
     sharedMode: 'Partagé',
     localMode: 'Local',
     bureauMode: 'Bureau',
@@ -483,7 +483,7 @@ export const translations = {
   },
   ar: {
     // Common
-    appName: 'جاست-عدل',
+    appName: 'جاست-E36',
     sharedMode: 'مشترك',
     localMode: 'محلي',
     bureauMode: 'المكتب',

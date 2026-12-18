@@ -1,7 +1,7 @@
 {
-  "name": "Gest-AADL — Gestion de Bâtiment & Copropriété",
-  "short_name": "Gest-AADL",
-  "description": "Plateforme de gestion de bâtiment, cotisations, incidents et trésorerie pour cités AADL.",
+  "name": "Gest-E36 — Cité AADL 2000 Logements Bouira",
+  "short_name": "Gest-E36",
+  "description": "Plateforme de gestion du Bâtiment E 36 — Cité 2000 Logements AADL Bouira.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",
