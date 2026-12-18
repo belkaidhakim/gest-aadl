@@ -1,0 +1,12 @@
+﻿[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dz.bouira.aadl.geste36",
+      "sha256_cert_fingerprints": [
+        "91:5A:93:29:6E:F0:CF:89:28:8B:2A:AD:D6:D9:8D:2E:D2:08:45:48:DF:70:A5:2E:D7:92:43:81:19:B6:AA:62"
+      ]
+    }
+  }
+]

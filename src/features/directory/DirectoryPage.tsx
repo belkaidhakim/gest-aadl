@@ -260,11 +260,10 @@ export const DirectoryPage: React.FC = () => {
           ].map((member) => (
             <div
               key={member.key}
-              className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-                member.highlight
+              className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${member.highlight
                   ? 'bg-emerald-50/60 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-800/60'
                   : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800'
-              }`}
+                }`}
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">

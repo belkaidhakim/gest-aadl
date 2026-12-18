@@ -13,3 +13,8 @@ server/uploads/
 android/.gradle/
 android/local.properties
 *.apk
+*.aab
+*.jks
+*.p12
+*.keystore
+play-store/

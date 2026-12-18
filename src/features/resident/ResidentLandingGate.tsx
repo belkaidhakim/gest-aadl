@@ -342,6 +342,19 @@ export const ResidentLandingGate: React.FC = () => {
         </div>
       </div>
 
+      <div className="text-center pt-1">
+        <a
+          href="/privacy"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[11px] font-medium text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline"
+        >
+          {lang === 'ar'
+            ? 'سياسة الخصوصية وحماية المعطيات الشخصية — Gest-E36'
+            : 'Politique de confidentialité & protection des données — Gest-E36'}
+        </a>
+      </div>
+
       {isReportModalOpen && (
         <ReportIncidentModal
           apartments={data.apartments}

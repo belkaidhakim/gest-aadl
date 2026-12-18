@@ -1,4 +1,4 @@
-name: Build Gest-E36 Android APK
+name: Build Gest-E36 Android APK & Play Store AAB
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-android:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -25,12 +25,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Gradle 8.7
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.9'
 
-      - name: Prepare Release Signing Keystore
+      - name: Prepare Signing Keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -42,47 +42,58 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
             echo "RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
             echo "RELEASE_STORE_PASSWORD=${ANDROID_KEYSTORE_PASSWORD:-geste36bouira}" >> "$GITHUB_ENV"
-            echo "RELEASE_KEY_ALIAS=${ANDROID_KEY_ALIAS:-geste36}" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=${ANDROID_KEY_ALIAS:-geste36_upload}" >> "$GITHUB_ENV"
             echo "RELEASE_KEY_PASSWORD=${ANDROID_KEY_PASSWORD:-geste36bouira}" >> "$GITHUB_ENV"
           else
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_PATH" \
               -storetype PKCS12 \
-              -alias geste36 \
+              -alias geste36_upload \
               -keyalg RSA \
               -keysize 2048 \
-              -validity 10000 \
+              -validity 10950 \
               -storepass geste36bouira \
               -keypass geste36bouira \
               -dname "CN=Gest-E36, OU=Cite 2000 Logements AADL, O=Syndic Batiment E36, L=Bouira, ST=Bouira, C=DZ"
             echo "RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
             echo "RELEASE_STORE_PASSWORD=geste36bouira" >> "$GITHUB_ENV"
-            echo "RELEASE_KEY_ALIAS=geste36" >> "$GITHUB_ENV"
+            echo "RELEASE_KEY_ALIAS=geste36_upload" >> "$GITHUB_ENV"
             echo "RELEASE_KEY_PASSWORD=geste36bouira" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Signed Release APK
+      - name: Build Release APK & Play Store App Bundle (.aab)
         run: |
-          gradle -p android assembleRelease --no-daemon
+          gradle -p android assembleRelease bundleRelease --no-daemon
           cp android/app/build/outputs/apk/release/app-release.apk Gest-E36.apk
-          ls -lh Gest-E36.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab Gest-E36.aab
+          if [ -f android/app/build/outputs/mapping/release/mapping.txt ]; then
+            cp android/app/build/outputs/mapping/release/mapping.txt mapping.txt
+          else
+            echo "# R8 mapping" > mapping.txt
+          fi
+          ls -lh Gest-E36.apk Gest-E36.aab mapping.txt
 
-      - name: Upload Gest-E36.apk Artifact
+      - name: Upload Android Artifacts (APK + AAB + R8 mapping)
         uses: actions/upload-artifact@v4
         with:
-          name: Gest-E36-APK
-          path: Gest-E36.apk
+          name: Gest-E36-Android-Release
+          path: |
+            Gest-E36.apk
+            Gest-E36.aab
+            mapping.txt
 
-      - name: Publish Gest-E36.apk to GitHub Releases
+      - name: Publish Gest-E36 Release Assets
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-v1.0.0
-          name: "Gest-E36 — Application Android Officielle (APK)"
+          tag_name: android-v1.0.1
+          name: "Gest-E36 v1.0.1 — Application Android (APK & Play Store AAB)"
           body: |
-            Application Android officielle **Gest-E36** — Bâtiment E 36, Cité 2000 Logements AADL Bouira.
-            - Téléchargement direct : `Gest-E36.apk`
-            - Compatible Android 7.0 à Android 15+
-            - Impression native PDF A4 (Quittances, Quitus, Bilans & Dépenses, Avis), envoi de justificatifs photo BaridiMob/CCP, appels d'urgence et WhatsApp.
-          files: Gest-E36.apk
+            Application Android officielle **Gest-E36** — Bâtiment E 36, Cité 2000 Logements AADL Bouira (`targetSdk = 35` / Android 15).
+            - `Gest-E36.apk` : installation directe Android
+            - `Gest-E36.aab` : bundle Google Play Console + `mapping.txt` R8
+          files: |
+            Gest-E36.apk
+            Gest-E36.aab
+            mapping.txt
           make_latest: true
           prerelease: false

@@ -314,6 +314,14 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
                 ? 'وضع الساكن — المعطيات الشخصية محمية'
                 : 'Portail Résident · Données personnelles protégées'}
             </span>
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] font-medium text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline"
+            >
+              {lang === 'ar' ? 'سياسة الخصوصية' : 'Confidentialité'}
+            </a>
           </div>
         </div>
       </footer>

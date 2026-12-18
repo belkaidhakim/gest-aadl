@@ -84,55 +84,55 @@ export const BureauLayout: React.FC<BureauLayoutProps> = ({
     role === 'president'
       ? t('rolePresident')
       : role === 'treasurer'
-      ? t('roleTreasurer')
-      : t('roleTechnical');
+        ? t('roleTreasurer')
+        : t('roleTechnical');
 
   const navGroups: Array<{
     title: string;
     items: Array<{ id: AppTab; label: string; icon: React.ReactNode; badge?: number }>;
   }> = [
-    {
-      title: t('navGroupPilotage'),
-      items: [
-        { id: 'dashboard', label: t('tabDashboard'), icon: <LayoutDashboard className="w-4 h-4" /> },
-        { id: 'matrix', label: t('tabMatrix'), icon: <Grid3X3 className="w-4 h-4" /> },
-      ],
-    },
-    {
-      title: t('navGroupFinance'),
-      items: [
-        {
-          id: 'fees',
-          label: t('tabFees'),
-          icon: <Receipt className="w-4 h-4" />,
-          badge: pendingDeclarations.length > 0 ? pendingDeclarations.length : undefined,
-        },
-        { id: 'treasury', label: t('tabTreasury'), icon: <Wallet className="w-4 h-4" /> },
-        { id: 'audit', label: t('tabAudit'), icon: <ClipboardList className="w-4 h-4" /> },
-      ],
-    },
-    {
-      title: t('navGroupTechnical'),
-      items: [
-        {
-          id: 'incidents',
-          label: t('tabIncidents'),
-          icon: <Wrench className="w-4 h-4" />,
-          badge: incidentAlerts > 0 ? incidentAlerts : undefined,
-        },
-        { id: 'directory', label: t('tabDirectory'), icon: <Phone className="w-4 h-4" /> },
-      ],
-    },
-    {
-      title: t('navGroupGovernance'),
-      items: [
-        { id: 'notices', label: t('tabNotices'), icon: <Megaphone className="w-4 h-4" /> },
-        ...(canManageSettings(role)
-          ? [{ id: 'settings' as AppTab, label: t('tabSettings'), icon: <Settings className="w-4 h-4" /> }]
-          : []),
-      ],
-    },
-  ];
+      {
+        title: t('navGroupPilotage'),
+        items: [
+          { id: 'dashboard', label: t('tabDashboard'), icon: <LayoutDashboard className="w-4 h-4" /> },
+          { id: 'matrix', label: t('tabMatrix'), icon: <Grid3X3 className="w-4 h-4" /> },
+        ],
+      },
+      {
+        title: t('navGroupFinance'),
+        items: [
+          {
+            id: 'fees',
+            label: t('tabFees'),
+            icon: <Receipt className="w-4 h-4" />,
+            badge: pendingDeclarations.length > 0 ? pendingDeclarations.length : undefined,
+          },
+          { id: 'treasury', label: t('tabTreasury'), icon: <Wallet className="w-4 h-4" /> },
+          { id: 'audit', label: t('tabAudit'), icon: <ClipboardList className="w-4 h-4" /> },
+        ],
+      },
+      {
+        title: t('navGroupTechnical'),
+        items: [
+          {
+            id: 'incidents',
+            label: t('tabIncidents'),
+            icon: <Wrench className="w-4 h-4" />,
+            badge: incidentAlerts > 0 ? incidentAlerts : undefined,
+          },
+          { id: 'directory', label: t('tabDirectory'), icon: <Phone className="w-4 h-4" /> },
+        ],
+      },
+      {
+        title: t('navGroupGovernance'),
+        items: [
+          { id: 'notices', label: t('tabNotices'), icon: <Megaphone className="w-4 h-4" /> },
+          ...(canManageSettings(role)
+            ? [{ id: 'settings' as AppTab, label: t('tabSettings'), icon: <Settings className="w-4 h-4" /> }]
+            : []),
+        ],
+      },
+    ];
 
   const activeTitle =
     navGroups.flatMap((g) => g.items).find((item) => item.id === currentTab)?.label || t('tabDashboard');
@@ -223,11 +223,10 @@ export const BureauLayout: React.FC<BureauLayoutProps> = ({
                     if (isMobile) setMobileMenuOpen(false);
                   }}
                   title={collapsed && !isMobile ? item.label : undefined}
-                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-semibold'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
-                  }`}
+                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${active
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 font-semibold'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80'
+                    }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span className="shrink-0">{item.icon}</span>
@@ -285,9 +284,8 @@ export const BureauLayout: React.FC<BureauLayoutProps> = ({
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex font-sans transition-colors">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col sticky top-0 h-screen bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 transition-all duration-200 shrink-0 no-print ${
-          collapsed ? 'w-[76px]' : 'w-64'
-        }`}
+        className={`hidden lg:flex flex-col sticky top-0 h-screen bg-white dark:bg-slate-900 border-e border-slate-200 dark:border-slate-800 transition-all duration-200 shrink-0 no-print ${collapsed ? 'w-[76px]' : 'w-64'
+          }`}
       >
         {renderSidebarContent(false)}
       </aside>
@@ -476,9 +474,8 @@ export const BureauLayout: React.FC<BureauLayoutProps> = ({
               <button
                 key={tab.id}
                 onClick={() => onNavigate(tab.id)}
-                className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer ${
-                  active ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-500 dark:text-slate-400'
-                }`}
+                className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer ${active ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-500 dark:text-slate-400'
+                  }`}
               >
                 {tab.icon}
                 <span className="truncate max-w-[60px]">{tab.label}</span>
