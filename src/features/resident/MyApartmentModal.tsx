@@ -152,7 +152,7 @@ export const MyApartmentModal: React.FC<MyApartmentModalProps> = ({
             <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                  Porte {summary.apartment.number} · {summary.apartment.type} (
+                  Porte {summary.apartment.number} (
                   {summary.apartment.floor === 0 ? 'RDC' : `Étage ${summary.apartment.floor}`})
                 </div>
                 <div className="text-base font-extrabold text-slate-900 dark:text-white">

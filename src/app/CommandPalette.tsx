@@ -191,7 +191,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                     <strong className="text-slate-900 dark:text-white">{apt.number}</strong>
                     <span className="text-slate-500">{apt.resident.name}</span>
                   </span>
-                  <span className="font-mono text-[11px] text-slate-400">{apt.type}</span>
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {apt.floor === 0 ? 'RDC' : `Étage ${apt.floor}`}
+                  </span>
                 </button>
               ))}
             </div>

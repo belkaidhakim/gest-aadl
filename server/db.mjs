@@ -542,7 +542,8 @@ export function getBuildingState(buildingId) {
     .all(buildingId)
     .map((r, idx) => {
       const apt = JSON.parse(r.payload);
-      return { ...apt, residentPin: apt.residentPin || computeDefaultPin(apt.id, idx) };
+      const { type: _t, surfaceM2: _s, ...cleanApt } = apt || {};
+      return { ...cleanApt, residentPin: apt.residentPin || computeDefaultPin(apt.id, idx) };
     });
   const payments = db
     .prepare('SELECT payload FROM payments WHERE building_id = ? ORDER BY payment_date DESC')

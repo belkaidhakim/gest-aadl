@@ -355,8 +355,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </h2>
               <p className="text-slate-300 text-sm leading-relaxed">
                 {t('housingSummary')} R+{data.building.totalFloors} · {totalApartments}{' '}
-                {lang === 'ar' ? 'شقة' : 'logements'} ({data.apartments.filter((a) => a.type === 'F3').length} F3,{' '}
-                {data.apartments.filter((a) => a.type === 'F4').length} F4) · {totalElevators} {t('cabins')}.
+                {lang === 'ar' ? 'شقة' : 'logements'} · {totalElevators} {t('cabins')}.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 mt-4 text-xs text-slate-300">

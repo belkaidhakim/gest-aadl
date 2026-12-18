@@ -32,10 +32,13 @@ export function normalizeAppData(parsed: Partial<AppData> | null | undefined): A
   const rawApartments = (Array.isArray(parsed.apartments) && parsed.apartments.length > 0
     ? parsed.apartments
     : initialAppData.apartments
-  ).map((apt, idx) => ({
-    ...apt,
-    residentPin: apt.residentPin || generateDefaultPinForApt(apt.id, idx),
-  }));
+  ).map((apt, idx) => {
+    const { type: _t, surfaceM2: _s, ...cleanApt } = apt;
+    return {
+      ...cleanApt,
+      residentPin: apt.residentPin || generateDefaultPinForApt(apt.id, idx),
+    };
+  });
 
   const reconciled = reconcileCommitteeState(rawBuilding, rawApartments);
 

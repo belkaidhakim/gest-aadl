@@ -217,7 +217,6 @@ export const FeesPage: React.FC<FeesPageProps> = ({
     const headers = [
       'Numero_Appartement',
       'Etage',
-      'Type',
       'Resident',
       'Date_Naissance',
       'Telephone',
@@ -235,7 +234,6 @@ export const FeesPage: React.FC<FeesPageProps> = ({
       return [
         apt.number,
         apt.floor,
-        apt.type,
         `"${apt.resident.name}"`,
         `"${apt.resident.birthDate || ''}"`,
         `"${apt.resident.phone}"`,
@@ -908,7 +906,7 @@ export const FeesPage: React.FC<FeesPageProps> = ({
                             <td className="py-3 px-4 whitespace-nowrap">
                               <div className="font-bold text-slate-900 dark:text-white">{apt.number}</div>
                               <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {apt.floor === 0 ? t('rdcShort') : `${t('floor')} ${apt.floor}`} · {apt.type}
+                                {apt.floor === 0 ? t('rdcShort') : `${t('floor')} ${apt.floor}`}
                               </div>
                             </td>
 
@@ -1146,7 +1144,7 @@ export const FeesPage: React.FC<FeesPageProps> = ({
                               {apt.number} — <span className="font-semibold">{apt.resident.name}</span>
                             </div>
                             <div className="text-[11px] text-slate-500">
-                              {apt.floor === 0 ? t('rdcShort') : `${t('floor')} ${apt.floor}`} · {apt.type}
+                              {apt.floor === 0 ? t('rdcShort') : `${t('floor')} ${apt.floor}`}
                             </div>
                           </td>
                           {dynamicYears.map((year) => {

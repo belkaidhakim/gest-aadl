@@ -2037,7 +2037,6 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           id: apt.id,
           number: apt.number,
           floor: apt.floor,
-          type: apt.type,
           occupancy: apt.occupancy,
           residentName: apt.resident.name,
         },

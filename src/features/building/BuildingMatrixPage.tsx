@@ -58,7 +58,6 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthStr());
   const [filterStatus, setFilterStatus] = useState<'all' | 'paid' | 'partial' | 'unpaid' | 'due' | 'vacant'>('all');
   const [selectedFloorFilter, setSelectedFloorFilter] = useState<number | 'all'>('all');
-  const [filterType, setFilterType] = useState<'all' | 'F3' | 'F4'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedApt, setSelectedApt] = useState<Apartment | null>(null);
   const [isEditingResident, setIsEditingResident] = useState<boolean>(false);
@@ -275,7 +274,6 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
     } else if (filterStatus !== 'all' && status !== filterStatus) {
       return false;
     }
-    if (filterType !== 'all' && apt.type !== filterType) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const qNoSpace = q.replace(/\s+/g, '');
@@ -399,16 +397,6 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
               ))}
             </select>
 
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value as 'all' | 'F3' | 'F4')}
-              className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-            >
-              <option value="all">{t('allTypes')}</option>
-              <option value="F3">F3</option>
-              <option value="F4">F4</option>
-            </select>
-
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -499,7 +487,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
                           <span className="font-bold text-sm text-slate-900 dark:text-white">{apt.number}</span>
                         </div>
                         <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          {apt.type} ({apt.surfaceM2}m²)
+                          {apt.floor === 0 ? t('rdcShort') : `${t('floor')} ${apt.floor}`}
                         </span>
                       </div>
 
@@ -593,9 +581,6 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
             <div className="flex items-center gap-2">
               <span>
                 {selectedApt.number} — {selectedApt.floor === 0 ? t('rdcShort') : `${t('floor')} ${selectedApt.floor}`}
-              </span>
-              <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                {selectedApt.type} ({selectedApt.surfaceM2} m²)
               </span>
             </div>
           )

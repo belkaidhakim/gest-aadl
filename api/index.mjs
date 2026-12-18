@@ -1057,10 +1057,13 @@ async function getBuildingState(sql, buildingId) {
   if (!rows[0]) return null;
   const parsed = parsePayload(rows[0].payload);
   if (!parsed) return null;
-  const rawApartments = (parsed.apartments || []).map((apt, idx) => ({
-    ...apt,
-    residentPin: apt.residentPin || computeDefaultPin(apt.id, idx),
-  }));
+  const rawApartments = (parsed.apartments || []).map((apt, idx) => {
+    const { type: _t, surfaceM2: _s, ...cleanApt } = apt || {};
+    return {
+      ...cleanApt,
+      residentPin: apt?.residentPin || computeDefaultPin(apt?.id, idx),
+    };
+  });
   const synced = reconcileCommitteeStateServer(parsed.building || {}, rawApartments);
   return {
     ...parsed,
@@ -3038,7 +3041,6 @@ export default {
             id: apt.id,
             number: apt.number,
             floor: apt.floor,
-            type: apt.type,
             occupancy: apt.occupancy,
             residentName: apt.resident.name,
           },

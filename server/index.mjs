@@ -1205,7 +1205,6 @@ const server = http.createServer(async (req, res) => {
             id: apt.id,
             number: apt.number,
             floor: apt.floor,
-            type: apt.type,
             occupancy: apt.occupancy,
             residentName: apt.resident.name,
           },

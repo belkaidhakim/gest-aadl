@@ -135,7 +135,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           <p className="font-bold text-sm text-slate-900">{payment.residentName}</p>
           <p className="text-xs text-slate-700">
             <strong>{payment.apartmentNumber}</strong>
-            {apt ? ` · ${apt.floor === 0 ? 'RDC' : `Étage ${apt.floor}`} · ${apt.type}` : ''}
+            {apt ? ` · ${apt.floor === 0 ? 'RDC' : `Étage ${apt.floor}`}` : ''}
           </p>
           {apt?.resident.aadlFolderNumber && (
             <p className="text-[11px] font-mono text-slate-500">

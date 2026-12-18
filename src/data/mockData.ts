@@ -54,13 +54,10 @@ const SPECIFIC_RESIDENTS: ResidentSeedRow[] = [
 
 function generateApartments(): Apartment[] {
   return SPECIFIC_RESIDENTS.map((item, idx) => {
-    const isF4 = (idx % 4 === 1) || (idx % 4 === 2);
     return {
       id: `apt-${idx + 1}`,
       number: item.num,
       floor: item.floor,
-      type: isF4 ? 'F4' : 'F3',
-      surfaceM2: isF4 ? 85.5 : 71.0,
       occupancy: 'owner',
       resident: {
         id: `res-${idx + 1}`,
@@ -436,13 +433,10 @@ export function createEmptyBuildingData(params: {
     const countOnFloor = floor === 0 ? Math.min(1, params.apartmentsPerFloor) : params.apartmentsPerFloor;
     for (let j = 0; j < countOnFloor; j++) {
       const numStr = `Appt ${String(aptCounter).padStart(2, '0')}`;
-      const isF4 = aptCounter % 2 === 0;
       apartments.push({
         id: `apt-${aptCounter}`,
         number: numStr,
         floor,
-        type: isF4 ? 'F4' : 'F3',
-        surfaceM2: isF4 ? 85.5 : 71.0,
         occupancy: 'owner',
         resident: {
           id: `res-${aptCounter}`,

@@ -62,7 +62,7 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
     const text = [
       `🏅 *ATTESTATION DE QUITUS SYNDIC — ${building.buildingNumber}* (${building.residenceName})`,
       `📄 Réf : *${docNumber}* · Date : ${formatDateFr(todayIso, lang)}`,
-      `🏠 Logement : *${apartment.number}* (${apartment.type} — Étage ${apartment.floor})`,
+      `🏠 Logement : *${apartment.number}* (${apartment.floor === 0 ? 'RDC' : `Étage ${apartment.floor}`})`,
       `👤 Copropriétaire : *${apartment.resident.name}*`,
       isClear
         ? `✅ Situation : *LIBRE DE TOUTE DETTE DE COPROPRIÉTÉ (0 DZD restant)*`
@@ -174,8 +174,7 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
             <div>
               <span className="text-slate-500 block">Désignation du logement :</span>
               <strong className="text-sm text-slate-900">
-                Porte {apartment.number} ({apartment.type} · {apartment.surfaceM2} m² ·{' '}
-                {apartment.floor === 0 ? 'RDC' : `Étage ${apartment.floor}`})
+                Porte {apartment.number} ({apartment.floor === 0 ? 'RDC' : `Étage ${apartment.floor}`})
               </strong>
             </div>
             <div>

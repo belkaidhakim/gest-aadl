@@ -297,7 +297,7 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
                 <thead className="bg-slate-100 border-b border-slate-300 font-bold">
                   <tr>
                     <th className="py-2 px-2.5">{lang === 'ar' ? 'الشقة' : 'Porte'}</th>
-                    <th className="py-2 px-2.5">{lang === 'ar' ? 'الطابق' : 'Étage / Type'}</th>
+                    <th className="py-2 px-2.5">{lang === 'ar' ? 'الطابق' : 'Étage'}</th>
                     {!hideNamesForHall && <th className="py-2 px-2.5">{t('residentCol')}</th>}
                     <th className="py-2 px-2.5">{lang === 'ar' ? 'الوضعية' : 'Statut'}</th>
                     {feeScope === 'all_apartments' && (
@@ -319,8 +319,7 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
                       <tr key={apt.id}>
                         <td className="py-1.5 px-2.5 font-bold whitespace-nowrap">{apt.number}</td>
                         <td className="py-1.5 px-2.5 whitespace-nowrap">
-                          {apt.floor === 0 ? 'RDC' : `Étage ${apt.floor}`} ·{' '}
-                          <span className="font-mono">{apt.type}</span>
+                          {apt.floor === 0 ? 'RDC' : `Étage ${apt.floor}`}
                         </td>
                         {!hideNamesForHall && <td className="py-1.5 px-2.5">{apt.resident.name}</td>}
                         <td className="py-1.5 px-2.5 font-semibold whitespace-nowrap">

@@ -96,8 +96,8 @@ export interface Apartment {
   id: string;
   number: string; // ex: "Appt 01", "Appt 14"
   floor: number; // 0 for RDC, 1 to 9
-  type: ApartmentType; // F3 (~70m²) or F4 (~85m²)
-  surfaceM2: number;
+  type?: ApartmentType;
+  surfaceM2?: number;
   occupancy: OccupancyStatus;
   resident: Resident;
   tenant?: TenantInfo;

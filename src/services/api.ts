@@ -736,7 +736,7 @@ export interface MyApartmentPrivateSummary {
     id: string;
     number: string;
     floor: number;
-    type: Apartment['type'];
+    type?: Apartment['type'];
     occupancy: Apartment['occupancy'];
     residentName: string;
   };

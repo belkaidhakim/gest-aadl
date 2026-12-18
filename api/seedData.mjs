@@ -40,8 +40,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-1",
       "number": "Appt 01",
       "floor": 0,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-1",
@@ -56,8 +54,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-2",
       "number": "Appt 02",
       "floor": 1,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-2",
@@ -72,8 +68,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-3",
       "number": "Appt 03",
       "floor": 1,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-3",
@@ -89,8 +83,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-4",
       "number": "Appt 04",
       "floor": 1,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-4",
@@ -105,8 +97,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-5",
       "number": "Appt 05",
       "floor": 1,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-5",
@@ -122,8 +112,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-6",
       "number": "Appt 06",
       "floor": 2,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-6",
@@ -138,8 +126,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-7",
       "number": "Appt 07",
       "floor": 2,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-7",
@@ -154,8 +140,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-8",
       "number": "Appt 08",
       "floor": 2,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-8",
@@ -170,8 +154,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-9",
       "number": "Appt 09",
       "floor": 2,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-9",
@@ -187,8 +169,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-10",
       "number": "Appt 10",
       "floor": 3,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-10",
@@ -202,8 +182,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-11",
       "number": "Appt 11",
       "floor": 3,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-11",
@@ -220,8 +198,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-12",
       "number": "Appt 12",
       "floor": 3,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-12",
@@ -236,8 +212,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-13",
       "number": "Appt 13",
       "floor": 3,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-13",
@@ -254,8 +228,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-14",
       "number": "Appt 14",
       "floor": 4,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-14",
@@ -271,8 +243,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-15",
       "number": "Appt 15",
       "floor": 4,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-15",
@@ -289,8 +259,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-16",
       "number": "Appt 16",
       "floor": 4,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-16",
@@ -305,8 +273,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-17",
       "number": "Appt 17",
       "floor": 4,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-17",
@@ -321,8 +287,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-18",
       "number": "Appt 18",
       "floor": 5,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-18",
@@ -338,8 +302,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-19",
       "number": "Appt 19",
       "floor": 5,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-19",
@@ -354,8 +316,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-20",
       "number": "Appt 20",
       "floor": 5,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-20",
@@ -371,8 +331,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-21",
       "number": "Appt 21",
       "floor": 5,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-21",
@@ -387,8 +345,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-22",
       "number": "Appt 22",
       "floor": 6,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-22",
@@ -403,8 +359,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-23",
       "number": "Appt 23",
       "floor": 6,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-23",
@@ -419,8 +373,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-24",
       "number": "Appt 24",
       "floor": 6,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-24",
@@ -435,8 +387,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-25",
       "number": "Appt 25",
       "floor": 6,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-25",
@@ -450,8 +400,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-26",
       "number": "Appt 26",
       "floor": 7,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-26",
@@ -466,8 +414,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-27",
       "number": "Appt 27",
       "floor": 7,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-27",
@@ -482,8 +428,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-28",
       "number": "Appt 28",
       "floor": 7,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-28",
@@ -498,8 +442,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-29",
       "number": "Appt 29",
       "floor": 7,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-29",
@@ -514,8 +456,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-30",
       "number": "Appt 30",
       "floor": 8,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-30",
@@ -530,8 +470,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-31",
       "number": "Appt 31",
       "floor": 8,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-31",
@@ -546,8 +484,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-32",
       "number": "Appt 32",
       "floor": 8,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-32",
@@ -562,8 +498,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-33",
       "number": "Appt 33",
       "floor": 8,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-33",
@@ -578,8 +512,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-34",
       "number": "Appt 34",
       "floor": 9,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-34",
@@ -594,8 +526,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-35",
       "number": "Appt 35",
       "floor": 9,
-      "type": "F4",
-      "surfaceM2": 85.5,
       "occupancy": "owner",
       "resident": {
         "id": "res-35",
@@ -609,8 +539,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-36",
       "number": "Appt 36",
       "floor": 9,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-36",
@@ -624,8 +552,6 @@ export const INITIAL_BUILDING_DATA = {
       "id": "apt-37",
       "number": "Appt 37",
       "floor": 9,
-      "type": "F3",
-      "surfaceM2": 71,
       "occupancy": "owner",
       "resident": {
         "id": "res-37",
