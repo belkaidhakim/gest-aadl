@@ -756,7 +756,7 @@ export const TreasuryPage: React.FC<TreasuryPageProps> = ({ onPrintFinancialRepo
                       fund: 'courant' as const,
                       category: 'Maintenance Ascenseurs' as const,
                       amountDZD: 12000,
-                      description: `Redevance contrat maintenance des 2 ascenseurs (${new Date().toISOString().slice(0, 7)})`,
+                      description: `Redevance contrat maintenance de l'ascenseur (${new Date().toISOString().slice(0, 7)})`,
                       paymentMethod: 'Espèces' as const,
                     },
                   },

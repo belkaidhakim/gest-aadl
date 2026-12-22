@@ -474,6 +474,21 @@ function ensurePreventiveCleared() {
 }
 
 ensurePreventiveCleared();
+
+function ensureElevatorCountFixed() {
+  const existingMeta = db.prepare("SELECT value FROM meta WHERE key = 'elevator_count_fix_bldg_e36_v1'").get();
+  if (existingMeta) return;
+  runInTransaction(() => {
+    db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES ('elevator_count_fix_bldg_e36_v1', '1')").run();
+    const bRow = db.prepare("SELECT payload FROM buildings WHERE id = 'bldg-e36'").get();
+    if (!bRow) return;
+    const b = JSON.parse(bRow.payload);
+    const updated = { ...b, hasElevator: true, elevatorCount: 1, elevatorStatus: 'operational' };
+    db.prepare("UPDATE buildings SET payload = ? WHERE id = 'bldg-e36'").run(JSON.stringify(updated));
+  });
+}
+
+ensureElevatorCountFixed();
 getOrCreateSessionSecret();
 
 // --- Queries & Mutations ---
@@ -513,15 +528,16 @@ function computeDefaultPin(aptId, idx) {
 
 function getBuildingExtras(buildingId) {
   const row = db.prepare('SELECT value FROM meta WHERE key = ?').get(`extras_${buildingId}`);
-  if (!row) return { paymentDeclarations: [], specialCalls: [] };
+  if (!row) return { paymentDeclarations: [], specialCalls: [], badgeRequests: [] };
   try {
     const parsed = JSON.parse(row.value);
     return {
       paymentDeclarations: Array.isArray(parsed.paymentDeclarations) ? parsed.paymentDeclarations : [],
       specialCalls: Array.isArray(parsed.specialCalls) ? parsed.specialCalls : [],
+      badgeRequests: Array.isArray(parsed.badgeRequests) ? parsed.badgeRequests : [],
     };
   } catch {
-    return { paymentDeclarations: [], specialCalls: [] };
+    return { paymentDeclarations: [], specialCalls: [], badgeRequests: [] };
   }
 }
 
@@ -599,6 +615,7 @@ export function getBuildingState(buildingId) {
     houseRules: rulesRow ? JSON.parse(rulesRow.payload) : [],
     paymentDeclarations: extras.paymentDeclarations,
     specialCalls: extras.specialCalls,
+    badgeRequests: extras.badgeRequests,
   };
 }
 

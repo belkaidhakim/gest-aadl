@@ -23,6 +23,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Eye,
+  Nfc,
 } from 'lucide-react';
 import { Incident, PaymentRecord } from '../../types';
 import {
@@ -90,9 +91,9 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
   const openIncidents = data.incidents.filter((i) => i.status !== 'resolu');
   const openElevatorIncidents = openIncidents.filter((i) => i.category === 'ascenseur');
   const openWaterIncidents = openIncidents.filter((i) => i.category === 'surpresseur_eau');
-  const totalElevators = data.building.elevatorCount || 2;
+  const totalElevators = data.building.elevatorCount ?? 1;
   const operationalElevators = Math.max(0, totalElevators - openElevatorIncidents.length);
-  const elevatorAvailability = Math.round((operationalElevators / totalElevators) * 100);
+  const elevatorAvailability = totalElevators > 0 ? Math.round((operationalElevators / totalElevators) * 100) : 100;
   const waterAvailability = openWaterIncidents.length > 0 ? 50 : 100;
 
   const carryOverNet = useMemo(
@@ -266,6 +267,14 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => onNavigateTab('badges')}
+              className="flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-indigo-100 bg-indigo-500/30 hover:bg-indigo-500/40 border border-indigo-400/40 rounded-xl transition-colors cursor-pointer"
+            >
+              <Nfc className="w-4 h-4 text-indigo-200" />
+              <span>{lang === 'ar' ? 'طلب شريحة' : 'Demande de puce'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setDeclareAptId(residentSession?.apartmentId || '')}
               className="flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-sky-100 bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/40 rounded-xl transition-colors cursor-pointer"
             >
@@ -390,7 +399,13 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {t('elevatorsLabel')} ({totalElevators} {t('cabins')})
+                {totalElevators > 1
+                  ? lang === 'ar'
+                    ? `المصاعد (${totalElevators})`
+                    : `Ascenseurs (${totalElevators} cabines)`
+                  : lang === 'ar'
+                  ? 'المصعد (1)'
+                  : 'Ascenseur (1 cabine)'}
               </span>
               <div
                 className={`text-2xl font-black font-mono tracking-tight tabular-nums ${operationalElevators === totalElevators
@@ -432,7 +447,13 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${isDown ? 'bg-rose-500 animate-pulse' : 'bg-emerald-500'}`}
                   />
-                  {t('cabin')} {idx + 1}
+                  {totalElevators === 1
+                    ? lang === 'ar'
+                      ? 'المصعد الرئيسي'
+                      : isDown
+                      ? 'En panne'
+                      : 'En service normal'
+                    : `${t('cabin')} ${idx + 1}`}
                 </span>
               );
             })}

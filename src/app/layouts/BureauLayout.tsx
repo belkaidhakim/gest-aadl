@@ -26,6 +26,7 @@ import {
   HardDrive,
   MessageSquare,
   CreditCard,
+  Nfc,
 } from 'lucide-react';
 import { useAppStore } from '../../stores/AppStore';
 import { useI18n } from '../../i18n';
@@ -77,8 +78,9 @@ export const BureauLayout: React.FC<BureauLayoutProps> = ({
       i.messages[i.messages.length - 1].senderRole === 'resident'
   );
   const pendingDeclarations = (data.paymentDeclarations || []).filter((d) => d.status === 'pending');
+  const pendingBadges = (data.badgeRequests || []).filter((r) => r.status === 'pending');
   const incidentAlerts = urgentIncidents.length + awaitingChatIncidents.length;
-  const totalAlerts = incidentAlerts + pendingDeclarations.length;
+  const totalAlerts = incidentAlerts + pendingDeclarations.length + pendingBadges.length;
 
   const roleBadgeLabel =
     role === 'president'
@@ -119,6 +121,12 @@ export const BureauLayout: React.FC<BureauLayoutProps> = ({
             label: t('tabIncidents'),
             icon: <Wrench className="w-4 h-4" />,
             badge: incidentAlerts > 0 ? incidentAlerts : undefined,
+          },
+          {
+            id: 'badges',
+            label: lang === 'ar' ? 'طلبات الشرائح' : 'Puces & Badges',
+            icon: <Nfc className="w-4 h-4" />,
+            badge: pendingBadges.length > 0 ? pendingBadges.length : undefined,
           },
           { id: 'directory', label: t('tabDirectory'), icon: <Phone className="w-4 h-4" /> },
         ],
@@ -405,6 +413,27 @@ export const BureauLayout: React.FC<BureauLayoutProps> = ({
                           </button>
                         );
                       })}
+                      {pendingBadges.map((br) => (
+                        <button
+                          key={br.id}
+                          type="button"
+                          onClick={() => {
+                            onNavigate('badges');
+                            setAlertsOpen(false);
+                          }}
+                          className="w-full text-start p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 hover:bg-indigo-100 cursor-pointer"
+                        >
+                          <div className="font-bold truncate flex items-center gap-1">
+                            <Nfc className="w-3 h-3 shrink-0" />
+                            <span>
+                              Puce {br.apartmentNumber} (×{br.quantity})
+                            </span>
+                          </div>
+                          <div className="text-[10px] opacity-85 truncate">
+                            {br.requestNumber} · {br.residentName}
+                          </div>
+                        </button>
+                      ))}
                       {urgentIncidents.map((inc) => (
                         <button
                           key={inc.id}

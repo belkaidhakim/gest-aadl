@@ -7,6 +7,7 @@ export type AppTab =
   | 'matrix'
   | 'fees'
   | 'incidents'
+  | 'badges'
   | 'treasury'
   | 'notices'
   | 'directory'
@@ -19,6 +20,7 @@ const PATH_TO_TAB_BUREAU: Record<string, AppTab> = {
   '/bureau/matrice': 'matrix',
   '/bureau/cotisations': 'fees',
   '/bureau/maintenance': 'incidents',
+  '/bureau/puces': 'badges',
   '/bureau/caisse': 'treasury',
   '/bureau/gouvernance': 'notices',
   '/bureau/prestataires': 'directory',
@@ -31,6 +33,7 @@ const TAB_TO_PATH_BUREAU: Record<AppTab, string> = {
   matrix: '/bureau/matrice',
   fees: '/bureau/cotisations',
   incidents: '/bureau/maintenance',
+  badges: '/bureau/puces',
   treasury: '/bureau/caisse',
   notices: '/bureau/gouvernance',
   directory: '/bureau/prestataires',
@@ -42,6 +45,7 @@ const PATH_TO_TAB_RESIDENT: Record<string, AppTab> = {
   '/resident': 'dashboard',
   '/resident/caisse': 'treasury',
   '/resident/pannes': 'incidents',
+  '/resident/puces': 'badges',
   '/resident/avis': 'notices',
   '/resident/urgences': 'directory',
 };
@@ -50,6 +54,7 @@ const TAB_TO_PATH_RESIDENT: Partial<Record<AppTab, string>> = {
   dashboard: '/resident',
   treasury: '/resident/caisse',
   incidents: '/resident/pannes',
+  badges: '/resident/puces',
   notices: '/resident/avis',
   directory: '/resident/urgences',
 };

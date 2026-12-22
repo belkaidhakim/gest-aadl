@@ -14,6 +14,7 @@ import {
   Phone,
   KeyRound,
   LogOut,
+  Nfc,
 } from 'lucide-react';
 import { useAppStore } from '../../stores/AppStore';
 import { useI18n } from '../../i18n';
@@ -59,27 +60,41 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
     (n) => n.isPinned || n.type === 'urgent' || n.type === 'coupure_eau'
   ).length;
 
-  const tabs: Array<{ id: AppTab; label: string; icon: React.ReactNode; badge?: number; urgent?: boolean }> = [
-    { id: 'dashboard', label: t('tabEssential'), icon: <Home className="w-4 h-4" /> },
+  const myReadyBadgesCount = (residentSession?.summary.badgeRequests || []).filter(
+    (r) => r.status === 'ready'
+  ).length;
+
+  const tabs: Array<{ id: AppTab; label: string; shortLabel?: string; icon: React.ReactNode; badge?: number; urgent?: boolean }> = [
+    { id: 'dashboard', label: t('tabEssential'), shortLabel: lang === 'ar' ? 'الرئيسية' : 'Accueil', icon: <Home className="w-4 h-4" /> },
     {
       id: 'treasury',
       label: lang === 'ar' ? 'المصاريف والرصيد' : 'Dépenses & Soldes',
+      shortLabel: lang === 'ar' ? 'المصاريف' : 'Caisse',
       icon: <Wallet className="w-4 h-4" />,
     },
     {
       id: 'incidents',
       label: t('tabIncidentsResident'),
+      shortLabel: lang === 'ar' ? 'الأعطال' : 'Pannes',
       icon: <Wrench className="w-4 h-4" />,
       badge: openIncidentsCount,
       urgent: hasUrgentIncident,
     },
     {
+      id: 'badges',
+      label: lang === 'ar' ? 'طلب شريحة' : 'Demande de puce',
+      shortLabel: lang === 'ar' ? 'شريحة' : 'Puce',
+      icon: <Nfc className="w-4 h-4" />,
+      badge: myReadyBadgesCount > 0 ? myReadyBadgesCount : undefined,
+    },
+    {
       id: 'notices',
       label: t('tabNoticesResident'),
+      shortLabel: lang === 'ar' ? 'الإعلانات' : 'Avis',
       icon: <Megaphone className="w-4 h-4" />,
       badge: importantNoticesCount,
     },
-    { id: 'directory', label: t('tabDirectoryResident'), icon: <Phone className="w-4 h-4" /> },
+    { id: 'directory', label: t('tabDirectoryResident'), shortLabel: lang === 'ar' ? 'الطوارئ' : 'Urgences', icon: <Phone className="w-4 h-4" /> },
   ];
 
   return (
@@ -163,7 +178,7 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
                   <button
                     key={tab.id}
                     onClick={() => onNavigate(tab.id, 'resident')}
-                    className={`px-3.5 py-1.5 text-xs sm:text-[13px] font-medium rounded-xl transition-all flex items-center gap-1.5 cursor-pointer ${
+                    className={`px-2.5 xl:px-3 py-1.5 text-xs font-medium rounded-xl transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 font-bold shadow-xs'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -335,14 +350,14 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
               <button
                 key={tab.id}
                 onClick={() => onNavigate(tab.id, 'resident')}
-                className={`relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl text-[10px] font-medium transition-colors cursor-pointer ${
+                className={`relative flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-bold'
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {tab.icon}
-                <span>{tab.label}</span>
+                <span>{tab.shortLabel || tab.label}</span>
                 {tab.badge !== undefined && tab.badge > 0 && (
                   <span
                     className={`absolute top-1 end-2 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center ${

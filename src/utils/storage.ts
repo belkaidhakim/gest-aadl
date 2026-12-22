@@ -67,6 +67,9 @@ export function normalizeAppData(parsed: Partial<AppData> | null | undefined): A
     specialCalls: Array.isArray(parsed.specialCalls)
       ? parsed.specialCalls
       : [],
+    badgeRequests: Array.isArray(parsed.badgeRequests)
+      ? parsed.badgeRequests
+      : [],
   };
 }
 

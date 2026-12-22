@@ -288,6 +288,7 @@ function sanitizeDataForResident(data) {
       residentName: 'Copropriétaire',
     })),
     paymentDeclarations: [],
+    badgeRequests: [],
     specialCalls: (data.specialCalls || []).map((sc) => ({
       ...sc,
       contributions: (sc.contributions || []).map((c) => ({
@@ -1207,10 +1208,12 @@ const server = http.createServer(async (req, res) => {
             floor: apt.floor,
             occupancy: apt.occupancy,
             residentName: apt.resident.name,
+            badgesCount: apt.resident?.badgesCount ?? 2,
           },
           payments: myPayments,
           specialCalls: mySpecialCalls,
           pendingDeclarations: [],
+          badgeRequests: (state.badgeRequests || []).filter((r) => r.apartmentId === apt.id),
         });
       }
 

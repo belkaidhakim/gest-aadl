@@ -5,6 +5,10 @@ import {
   AssemblyMinutes,
   AssemblyVote,
   AuthUser,
+  BadgeRequest,
+  BadgeRequestReason,
+  BadgeRequestScope,
+  BadgeRequestStatus,
   BudgetAllocation,
   BuildingInfo,
   BuildingSummary,
@@ -73,11 +77,14 @@ import {
   seedRemoteStateIfEmpty,
   selectIncidentQuoteRemote,
   sendIncidentMessageRemote,
+  submitBadgeRequestRemote,
   submitPaymentDeclarationRemote,
   toggleVoteRemote,
   unlockIncidentChatRemote,
   updateApartmentRemote,
+  updateBadgeRequestStatusRemote,
   updateBudgetRemote,
+  deleteBadgeRequestRemote,
   updateBuildingRemote,
   updateHouseRulesRemote,
   updateIncidentMessageRemote,
@@ -315,6 +322,20 @@ interface AppStoreValue {
   residentSession: ResidentPinSession | null;
   isResidentUnlocked: boolean;
   lockResidentSession: () => void;
+  submitBadgeRequest: (payload: {
+    apartmentId: string;
+    pin?: string;
+    badgeType: BadgeRequestScope;
+    reason: BadgeRequestReason;
+    quantity: number;
+    phone?: string;
+    notes?: string;
+  }) => Promise<BadgeRequest | null>;
+  updateBadgeRequestStatus: (
+    reqId: string,
+    payload: { status: BadgeRequestStatus; adminNotes?: string; assignedCode?: string }
+  ) => Promise<void>;
+  deleteBadgeRequest: (reqId: string, residentAuth?: { apartmentId: string; pin: string }) => Promise<boolean>;
   updateApartment: (apt: Apartment) => Promise<void>;
   updateBuilding: (building: BuildingInfo) => Promise<void>;
   resetFinancials: () => Promise<void>;
@@ -2098,10 +2119,12 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           floor: apt.floor,
           occupancy: apt.occupancy,
           residentName: apt.resident.name,
+          badgesCount: apt.resident?.badgesCount ?? 2,
         },
         payments: aptPayments,
         specialCalls: aptCalls,
         pendingDeclarations: (data.paymentDeclarations || []).filter((d) => d.apartmentId === apartmentId),
+        badgeRequests: (data.badgeRequests || []).filter((r) => r.apartmentId === apartmentId),
       };
       const nextSession: ResidentPinSession = {
         buildingId: activeBuildingId,
@@ -2114,6 +2137,194 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return localSummary;
     },
     [data, serverConnected, activeBuildingId, toast]
+  );
+
+  const submitBadgeRequest = useCallback(
+    async (payload: {
+      apartmentId: string;
+      pin?: string;
+      badgeType: BadgeRequestScope;
+      reason: BadgeRequestReason;
+      quantity: number;
+      phone?: string;
+      notes?: string;
+    }): Promise<BadgeRequest | null> => {
+      if (serverConnected) {
+        const res = await submitBadgeRequestRemote(activeBuildingId, payload);
+        if (!res.ok || !res.data?.badgeRequest) {
+          toast.error(res.error || 'Impossible d’envoyer la demande de puce.');
+          return null;
+        }
+        const created = res.data.badgeRequest;
+        if (isBureau) {
+          persistLocal(
+            { ...data, badgeRequests: [created, ...(data.badgeRequests || [])] },
+            activeBuildingId
+          );
+        } else if (residentSessionState && residentSessionState.apartmentId === payload.apartmentId) {
+          const nextSession: ResidentPinSession = {
+            ...residentSessionState,
+            summary: {
+              ...residentSessionState.summary,
+              badgeRequests: [created, ...(residentSessionState.summary.badgeRequests || [])],
+            },
+          };
+          setResidentSessionState(nextSession);
+          saveResidentPinSession(nextSession);
+        }
+        toast.success(`Demande de puce ${created.requestNumber} envoyée au Syndic.`);
+        return created;
+      }
+
+      const apt = data.apartments.find((a) => a.id === payload.apartmentId);
+      if (!apt) {
+        toast.error('Logement introuvable.');
+        return null;
+      }
+      if (!isBureau && payload.pin && apt.residentPin && apt.residentPin !== payload.pin.trim()) {
+        toast.error('Code PIN incorrect.');
+        return null;
+      }
+      const year = new Date().getFullYear();
+      const seq = String((data.badgeRequests || []).length + 1).padStart(3, '0');
+      const created: BadgeRequest = {
+        id: `puc-${Date.now()}`,
+        requestNumber: `PUC-${year}-${seq}`,
+        apartmentId: apt.id,
+        apartmentNumber: apt.number,
+        residentName: apt.resident.name,
+        phone: payload.phone || apt.resident.phone,
+        badgeType: payload.badgeType,
+        reason: payload.reason,
+        quantity: Math.max(1, Math.min(5, payload.quantity || 1)),
+        notes: payload.notes?.trim() || undefined,
+        status: 'pending',
+        submittedAt: new Date().toISOString(),
+      };
+      persistLocal({ ...data, badgeRequests: [created, ...(data.badgeRequests || [])] }, activeBuildingId);
+      if (residentSessionState && residentSessionState.apartmentId === payload.apartmentId) {
+        const nextSession: ResidentPinSession = {
+          ...residentSessionState,
+          summary: {
+            ...residentSessionState.summary,
+            badgeRequests: [created, ...(residentSessionState.summary.badgeRequests || [])],
+          },
+        };
+        setResidentSessionState(nextSession);
+        saveResidentPinSession(nextSession);
+      }
+      toast.success(`Demande de puce ${created.requestNumber} enregistrée.`);
+      return created;
+    },
+    [data, serverConnected, activeBuildingId, isBureau, residentSessionState, persistLocal, toast]
+  );
+
+  const updateBadgeRequestStatus = useCallback(
+    async (
+      reqId: string,
+      payload: { status: BadgeRequestStatus; adminNotes?: string; assignedCode?: string }
+    ) => {
+      if (serverConnected) {
+        const res = await updateBadgeRequestStatusRemote(activeBuildingId, reqId, payload);
+        if (!res.ok || !res.data) {
+          toast.error(res.error || 'Erreur lors de la mise à jour.');
+          return;
+        }
+        persistLocal(
+          {
+            ...data,
+            badgeRequests: res.data.badgeRequests || data.badgeRequests || [],
+            apartments: res.data.apartments || data.apartments,
+          },
+          activeBuildingId
+        );
+        toast.success('Statut de la demande de puce mis à jour.');
+        return;
+      }
+
+      const target = (data.badgeRequests || []).find((r) => r.id === reqId);
+      if (!target) return;
+      const nowIso = new Date().toISOString();
+      const updatedReq: BadgeRequest = {
+        ...target,
+        status: payload.status,
+        adminNotes: payload.adminNotes !== undefined ? payload.adminNotes : target.adminNotes,
+        assignedCode: payload.assignedCode !== undefined ? payload.assignedCode : target.assignedCode,
+        updatedAt: nowIso,
+        handledBy: user.fullName,
+        deliveredAt: payload.status === 'delivered' ? target.deliveredAt || nowIso : target.deliveredAt,
+      };
+      const nextReqs = (data.badgeRequests || []).map((r) => (r.id === reqId ? updatedReq : r));
+      let nextApts = data.apartments;
+      if (
+        payload.status === 'delivered' &&
+        target.status !== 'delivered' &&
+        target.reason !== 'perdue' &&
+        target.reason !== 'defectueuse'
+      ) {
+        nextApts = data.apartments.map((a) =>
+          a.id === target.apartmentId
+            ? { ...a, resident: { ...a.resident, badgesCount: (a.resident.badgesCount ?? 2) + target.quantity } }
+            : a
+        );
+      }
+      persistLocal({ ...data, badgeRequests: nextReqs, apartments: nextApts }, activeBuildingId);
+      toast.success('Statut de la demande de puce mis à jour.');
+    },
+    [data, serverConnected, activeBuildingId, user.fullName, persistLocal, toast]
+  );
+
+  const deleteBadgeRequest = useCallback(
+    async (reqId: string, residentAuth?: { apartmentId: string; pin: string }): Promise<boolean> => {
+      if (serverConnected) {
+        const res = await deleteBadgeRequestRemote(activeBuildingId, reqId, residentAuth);
+        if (!res.ok) {
+          toast.error(res.error || 'Suppression impossible.');
+          return false;
+        }
+        if (isBureau) {
+          persistLocal(
+            {
+              ...data,
+              badgeRequests: res.data?.badgeRequests || (data.badgeRequests || []).filter((r) => r.id !== reqId),
+            },
+            activeBuildingId
+          );
+        }
+        if (residentSessionState) {
+          const nextSession: ResidentPinSession = {
+            ...residentSessionState,
+            summary: {
+              ...residentSessionState.summary,
+              badgeRequests: (residentSessionState.summary.badgeRequests || []).filter((r) => r.id !== reqId),
+            },
+          };
+          setResidentSessionState(nextSession);
+          saveResidentPinSession(nextSession);
+        }
+        toast.info('Demande de puce supprimée.');
+        return true;
+      }
+
+      persistLocal(
+        { ...data, badgeRequests: (data.badgeRequests || []).filter((r) => r.id !== reqId) },
+        activeBuildingId
+      );
+      if (residentSessionState) {
+        const nextSession: ResidentPinSession = {
+          ...residentSessionState,
+          summary: {
+            ...residentSessionState.summary,
+            badgeRequests: (residentSessionState.summary.badgeRequests || []).filter((r) => r.id !== reqId),
+          },
+        };
+        setResidentSessionState(nextSession);
+        saveResidentPinSession(nextSession);
+      }
+      toast.info('Demande de puce supprimée.');
+      return true;
+    },
+    [data, serverConnected, activeBuildingId, isBureau, residentSessionState, persistLocal, toast]
   );
 
   const updateApartment = useCallback(
@@ -2313,6 +2524,9 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         residentSession,
         isResidentUnlocked,
         lockResidentSession,
+        submitBadgeRequest,
+        updateBadgeRequestStatus,
+        deleteBadgeRequest,
         updateApartment,
         updateBuilding,
         resetFinancials,

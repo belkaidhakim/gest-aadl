@@ -427,7 +427,7 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
               <div>
                 <label className="block text-slate-600 dark:text-slate-300 font-semibold mb-1">
                   {lang === 'ar' ? 'الدورية' : 'Périodicité'}
@@ -470,9 +470,27 @@ export const SettingsPage: React.FC = () => {
                 </label>
                 <input
                   type="number"
+                  min={1}
+                  max={30}
                   value={form.totalFloors}
                   onChange={(e) => setForm({ ...form, totalFloors: Number(e.target.value) })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-600 dark:text-slate-300 font-semibold mb-1">
+                  {lang === 'ar' ? 'عدد المصاعد' : 'Ascenseurs'}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={10}
+                  value={form.elevatorCount ?? 1}
+                  onChange={(e) => {
+                    const cnt = Math.max(0, Math.min(10, Number(e.target.value) || 0));
+                    setForm({ ...form, elevatorCount: cnt, hasElevator: cnt > 0 });
+                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-bold"
                 />
               </div>
             </div>

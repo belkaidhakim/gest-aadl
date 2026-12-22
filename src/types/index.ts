@@ -341,6 +341,30 @@ export interface SpecialCall {
   contributions: SpecialCallContribution[];
 }
 
+export type BadgeRequestReason = 'nouvelle' | 'supplementaire' | 'perdue' | 'defectueuse';
+export type BadgeRequestScope = 'entree_ascenseur' | 'entree' | 'ascenseur';
+export type BadgeRequestStatus = 'pending' | 'approved' | 'ready' | 'delivered' | 'rejected';
+
+export interface BadgeRequest {
+  id: string;
+  requestNumber: string; // ex: "PUC-2026-001"
+  apartmentId: string;
+  apartmentNumber: string;
+  residentName: string;
+  phone?: string;
+  badgeType: BadgeRequestScope;
+  reason: BadgeRequestReason;
+  quantity: number;
+  notes?: string;
+  status: BadgeRequestStatus;
+  adminNotes?: string;
+  assignedCode?: string;
+  submittedAt: string;
+  updatedAt?: string;
+  handledBy?: string;
+  deliveredAt?: string;
+}
+
 export interface AppData {
   building: BuildingInfo;
   apartments: Apartment[];
@@ -356,4 +380,5 @@ export interface AppData {
   houseRules: HouseRuleSection[];
   paymentDeclarations?: PaymentDeclaration[];
   specialCalls?: SpecialCall[];
+  badgeRequests?: BadgeRequest[];
 }

@@ -158,7 +158,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const openIncidents = data.incidents.filter((i) => i.status !== 'resolu');
   const openElevatorIncidents = openIncidents.filter((i) => i.category === 'ascenseur');
   const openWaterIncidents = openIncidents.filter((i) => i.category === 'surpresseur_eau');
-  const totalElevators = data.building.elevatorCount || 2;
+  const totalElevators = data.building.elevatorCount ?? 1;
   const operationalElevators = Math.max(0, totalElevators - openElevatorIncidents.length);
 
   const recentPayments = [...data.payments]
@@ -355,7 +355,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </h2>
               <p className="text-slate-300 text-sm leading-relaxed">
                 {t('housingSummary')} R+{data.building.totalFloors} · {totalApartments}{' '}
-                {lang === 'ar' ? 'شقة' : 'logements'} · {totalElevators} {t('cabins')}.
+                {lang === 'ar' ? 'شقة' : 'logements'} · {totalElevators}{' '}
+                {lang === 'ar'
+                  ? totalElevators > 1
+                    ? 'مصاعد'
+                    : 'مصعد'
+                  : totalElevators > 1
+                  ? 'ascenseurs'
+                  : 'ascenseur'}.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 mt-4 text-xs text-slate-300">
@@ -552,7 +559,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div>
               <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
                 <span className="text-xs font-medium">
-                  {t('elevatorsLabel')} ({totalElevators} {t('cabins')})
+                  {totalElevators > 1
+                    ? lang === 'ar'
+                      ? `المصاعد (${totalElevators})`
+                      : `Ascenseurs (${totalElevators} cabines)`
+                    : lang === 'ar'
+                    ? 'المصعد (1)'
+                    : 'Ascenseur (1 cabine)'}
                 </span>
                 <Layers className="w-4 h-4 text-slate-400" />
               </div>
@@ -570,7 +583,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </span>
               <div className="mt-2 space-y-1.5 text-xs">
                 {openElevatorIncidents.length === 0 ? (
-                  <p className="text-emerald-600 dark:text-emerald-400 font-medium">{t('allElevatorsNormal')}</p>
+                  <p className="text-emerald-600 dark:text-emerald-400 font-medium">
+                    {totalElevators > 1
+                      ? t('allElevatorsNormal')
+                      : lang === 'ar'
+                      ? 'المصعد يعمل بشكل عادي'
+                      : 'Ascenseur en service normal'}
+                  </p>
                 ) : (
                   openElevatorIncidents.slice(0, 2).map((inc) => (
                     <div key={inc.id} className="flex items-center justify-between gap-2">

@@ -387,6 +387,49 @@ async function ensureInitialized(sql) {
       }
     }
 
+    // One-time fix for bldg-e36 elevator count (1 elevator, operational when no incident)
+    const elevFixLock = await sql`
+      INSERT INTO gest_meta (key, value)
+      VALUES ('elevator_count_fix_bldg_e36_v1', '1')
+      ON CONFLICT (key) DO NOTHING
+      RETURNING key
+    `;
+    if (elevFixLock.length > 0) {
+      const bRows = await sql`SELECT id, payload FROM gest_buildings WHERE id = 'bldg-e36' LIMIT 1`;
+      if (bRows[0]) {
+        const bState = parsePayload(bRows[0].payload);
+        if (bState && bState.building) {
+          const openElevInc = (bState.incidents || []).filter(
+            (i) => i.category === 'ascenseur' && i.status !== 'resolu'
+          ).length;
+          const nextState = {
+            ...bState,
+            building: {
+              ...bState.building,
+              hasElevator: true,
+              elevatorCount: 1,
+              elevatorStatus: openElevInc > 0 ? 'out_of_order' : 'operational',
+            },
+          };
+          await sql`
+            UPDATE gest_buildings
+            SET payload = ${JSON.stringify(nextState)}::jsonb,
+                updated_at = ${new Date().toISOString()}
+            WHERE id = 'bldg-e36'
+          `;
+          await writeAuditLog(
+            sql,
+            'bldg-e36',
+            { fullName: 'Système', role: 'president' },
+            'UPDATE_BUILDING',
+            'building',
+            'bldg-e36',
+            "Correction du nombre d'ascenseurs : 1 ascenseur"
+          );
+        }
+      }
+    }
+
     return cachedSessionSecret;
   })();
 
@@ -557,6 +600,7 @@ function sanitizeDataForResident(data) {
       residentName: 'Copropriétaire',
     })),
     paymentDeclarations: [],
+    badgeRequests: [],
     specialCalls: (data.specialCalls || []).map((sc) => ({
       ...sc,
       contributions: (sc.contributions || []).map((c) => ({
@@ -1070,6 +1114,7 @@ async function getBuildingState(sql, buildingId) {
     building: synced.building,
     apartments: synced.apartments,
     paymentDeclarations: parsed.paymentDeclarations || [],
+    badgeRequests: parsed.badgeRequests || [],
     specialCalls: parsed.specialCalls || [],
   };
 }
@@ -3004,6 +3049,154 @@ export default {
         return jsonResponse({ ok: true });
       }
 
+      // Badge / Chip Requests ("Demande de puce")
+      if (urlPath === '/api/badge-requests' && method === 'POST') {
+        if (!checkResidentReportRateLimit(request)) {
+          return jsonResponse({ error: 'Trop de demandes récentes. Veuillez patienter quelques minutes.' }, 429);
+        }
+        const body = await readJsonBody(request);
+        const state = await getBuildingState(sql, buildingId);
+        if (!state) return jsonResponse({ error: 'Bâtiment introuvable.' }, 404);
+        const apt = (state.apartments || []).find((a) => a.id === body?.apartmentId);
+        if (!apt) return jsonResponse({ error: 'Logement introuvable.' }, 404);
+        if (!isBureauRoleServer(actor.role)) {
+          if (String(body?.pin || '').trim() !== String(apt.residentPin || '').trim()) {
+            return jsonResponse({ error: 'Code PIN incorrect pour soumettre une demande de puce.' }, 401);
+          }
+        }
+        const qty = Math.max(1, Math.min(5, Math.floor(Number(body?.quantity) || 1)));
+        const allowedReasons = ['nouvelle', 'supplementaire', 'perdue', 'defectueuse'];
+        const allowedTypes = ['entree_ascenseur', 'entree', 'ascenseur'];
+        const reason = allowedReasons.includes(body?.reason) ? body.reason : 'nouvelle';
+        const badgeType = allowedTypes.includes(body?.badgeType) ? body.badgeType : 'entree_ascenseur';
+        const year = new Date().getFullYear();
+        const prefix = `PUC-${year}-`;
+        const maxSeq = (state.badgeRequests || []).reduce((max, r) => {
+          if (String(r.requestNumber || '').startsWith(prefix)) {
+            const n = parseInt(String(r.requestNumber).slice(prefix.length), 10);
+            if (!isNaN(n) && n > max) return n;
+          }
+          return max;
+        }, 0);
+        const requestNumber = `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+        const newReq = {
+          id: `puc-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+          requestNumber,
+          apartmentId: apt.id,
+          apartmentNumber: apt.number,
+          residentName: apt.resident.name,
+          phone: String(body?.phone || apt.resident.phone || '').trim().slice(0, 40) || undefined,
+          badgeType,
+          reason,
+          quantity: qty,
+          notes: String(body?.notes || '').trim().slice(0, 400) || undefined,
+          status: 'pending',
+          submittedAt: new Date().toISOString(),
+        };
+        const nextReqs = [newReq, ...(state.badgeRequests || [])];
+        await saveBuildingState(sql, buildingId, { ...state, badgeRequests: nextReqs });
+        await writeAuditLog(
+          sql,
+          buildingId,
+          isBureauRoleServer(actor.role) ? actor : { fullName: `${apt.number} (${apt.resident.name})`, role: 'resident' },
+          'CREATE_BADGE_REQUEST',
+          'badge_request',
+          newReq.id,
+          `Demande de puce ${requestNumber} — ${apt.number} (x${qty}, ${reason})`
+        );
+        return jsonResponse({ ok: true, badgeRequest: newReq }, 201);
+      }
+
+      const badgeStatusMatch = urlPath.match(/^\/api\/badge-requests\/([^/]+)\/status$/);
+      if (badgeStatusMatch && method === 'POST') {
+        if (!isBureauRoleServer(actor.role)) {
+          return jsonResponse({ error: 'Action réservée au Bureau Syndic.' }, 403);
+        }
+        const reqId = decodeURIComponent(badgeStatusMatch[1]);
+        const body = await readJsonBody(request);
+        const allowedStatuses = ['pending', 'approved', 'ready', 'delivered', 'rejected'];
+        if (!allowedStatuses.includes(body?.status)) {
+          return jsonResponse({ error: 'Statut invalide.' }, 400);
+        }
+        const state = await getBuildingState(sql, buildingId);
+        if (!state) return jsonResponse({ error: 'Bâtiment introuvable.' }, 404);
+        const target = (state.badgeRequests || []).find((r) => r.id === reqId);
+        if (!target) return jsonResponse({ error: 'Demande introuvable.' }, 404);
+        const nowIso = new Date().toISOString();
+        const prevStatus = target.status;
+        const nextStatus = body.status;
+        const updatedReq = {
+          ...target,
+          status: nextStatus,
+          adminNotes: body?.adminNotes !== undefined ? String(body.adminNotes).trim().slice(0, 400) || undefined : target.adminNotes,
+          assignedCode: body?.assignedCode !== undefined ? String(body.assignedCode).trim().slice(0, 60) || undefined : target.assignedCode,
+          updatedAt: nowIso,
+          handledBy: actor.fullName,
+          deliveredAt: nextStatus === 'delivered' ? target.deliveredAt || nowIso : target.deliveredAt,
+        };
+        const nextReqs = (state.badgeRequests || []).map((r) => (r.id === reqId ? updatedReq : r));
+        // Auto-increment apartment badgesCount when newly marked delivered (not for replacements of lost/defective if? Actually track physical chips held: increment for nouvelle/supplementaire, keep or allow manual adjust)
+        let nextApartments = state.apartments || [];
+        if (nextStatus === 'delivered' && prevStatus !== 'delivered' && target.reason !== 'perdue' && target.reason !== 'defectueuse') {
+          nextApartments = nextApartments.map((a) =>
+            a.id === target.apartmentId
+              ? {
+                  ...a,
+                  resident: {
+                    ...a.resident,
+                    badgesCount: (a.resident?.badgesCount ?? 2) + (Number(target.quantity) || 1),
+                  },
+                }
+              : a
+          );
+        }
+        await saveBuildingState(sql, buildingId, { ...state, badgeRequests: nextReqs, apartments: nextApartments });
+        await writeAuditLog(
+          sql,
+          buildingId,
+          actor,
+          'UPDATE_BADGE_REQUEST',
+          'badge_request',
+          reqId,
+          `Demande puce ${target.requestNumber} (${target.apartmentNumber}) → ${nextStatus}`
+        );
+        return jsonResponse({ ok: true, badgeRequest: updatedReq, badgeRequests: nextReqs, apartments: nextApartments });
+      }
+
+      const badgeItemMatch = urlPath.match(/^\/api\/badge-requests\/([^/]+)$/);
+      if (badgeItemMatch && method === 'DELETE') {
+        const reqId = decodeURIComponent(badgeItemMatch[1]);
+        const state = await getBuildingState(sql, buildingId);
+        if (!state) return jsonResponse({ ok: false, error: 'Bâtiment introuvable.' }, 404);
+        const target = (state.badgeRequests || []).find((r) => r.id === reqId);
+        if (!target) return jsonResponse({ ok: false, error: 'Demande introuvable.' }, 404);
+        if (!isBureauRoleServer(actor.role)) {
+          const aptIdParam = reqUrl.searchParams.get('apartmentId') || '';
+          const pinParam = reqUrl.searchParams.get('pin') || '';
+          const apt = (state.apartments || []).find((a) => a.id === target.apartmentId);
+          if (
+            target.status !== 'pending' ||
+            !apt ||
+            apt.id !== aptIdParam ||
+            String(pinParam).trim() !== String(apt.residentPin || '').trim()
+          ) {
+            return jsonResponse({ error: 'Annulation impossible (autorisation ou statut invalide).' }, 403);
+          }
+        }
+        const remaining = (state.badgeRequests || []).filter((r) => r.id !== reqId);
+        await saveBuildingState(sql, buildingId, { ...state, badgeRequests: remaining });
+        await writeAuditLog(
+          sql,
+          buildingId,
+          isBureauRoleServer(actor.role) ? actor : { fullName: target.apartmentNumber, role: 'resident' },
+          'DELETE_BADGE_REQUEST',
+          'badge_request',
+          reqId,
+          `Suppression demande de puce ${target.requestNumber} (${target.apartmentNumber})`
+        );
+        return jsonResponse({ ok: true, badgeRequests: remaining });
+      }
+
       // Pack 4: Resident Private Space ("Mon Logement" via 4-digit PIN)
       if (urlPath === '/api/resident/my-apartment' && method === 'POST') {
         if (!checkResidentChatRateLimit(request)) {
@@ -3035,6 +3228,7 @@ export default {
         const myPendingDecls = (state.paymentDeclarations || [])
           .filter((d) => d.apartmentId === apt.id)
           .map(({ proofDataUrl: _p, ...rest }) => rest);
+        const myBadgeRequests = (state.badgeRequests || []).filter((r) => r.apartmentId === apt.id);
         return jsonResponse({
           ok: true,
           apartment: {
@@ -3043,10 +3237,12 @@ export default {
             floor: apt.floor,
             occupancy: apt.occupancy,
             residentName: apt.resident.name,
+            badgesCount: apt.resident?.badgesCount ?? 2,
           },
           payments: myPayments,
           specialCalls: mySpecialCalls,
           pendingDeclarations: myPendingDecls,
+          badgeRequests: myBadgeRequests,
         });
       }
 

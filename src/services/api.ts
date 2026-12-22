@@ -5,6 +5,10 @@ import {
   AssemblyVote,
   AuditLogEntry,
   AuthUser,
+  BadgeRequest,
+  BadgeRequestReason,
+  BadgeRequestScope,
+  BadgeRequestStatus,
   BudgetAllocation,
   BuildingInfo,
   BuildingSummary,
@@ -739,6 +743,7 @@ export interface MyApartmentPrivateSummary {
     type?: Apartment['type'];
     occupancy: Apartment['occupancy'];
     residentName: string;
+    badgesCount?: number;
   };
   payments: PaymentRecord[];
   specialCalls: Array<{
@@ -750,7 +755,59 @@ export interface MyApartmentPrivateSummary {
     contributions: SpecialCallContribution[];
   }>;
   pendingDeclarations: PaymentDeclaration[];
+  badgeRequests?: BadgeRequest[];
 }
+
+export const submitBadgeRequestRemote = (
+  buildingId: string,
+  payload: {
+    apartmentId: string;
+    pin?: string;
+    badgeType: BadgeRequestScope;
+    reason: BadgeRequestReason;
+    quantity: number;
+    phone?: string;
+    notes?: string;
+  }
+) =>
+  apiRequest<{ ok: boolean; badgeRequest: BadgeRequest }>(
+    `/api/badge-requests?buildingId=${encodeURIComponent(buildingId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+
+export const updateBadgeRequestStatusRemote = (
+  buildingId: string,
+  reqId: string,
+  payload: { status: BadgeRequestStatus; adminNotes?: string; assignedCode?: string }
+) =>
+  apiRequest<{ ok: boolean; badgeRequest: BadgeRequest; badgeRequests: BadgeRequest[]; apartments: Apartment[] }>(
+    `/api/badge-requests/${encodeURIComponent(reqId)}/status?buildingId=${encodeURIComponent(buildingId)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+
+export const deleteBadgeRequestRemote = (
+  buildingId: string,
+  reqId: string,
+  residentAuth?: { apartmentId: string; pin: string }
+) => {
+  const params = new URLSearchParams({ buildingId });
+  if (residentAuth) {
+    params.set('apartmentId', residentAuth.apartmentId);
+    params.set('pin', residentAuth.pin);
+  }
+  return apiRequest<{ ok: boolean; badgeRequests: BadgeRequest[] }>(
+    `/api/badge-requests/${encodeURIComponent(reqId)}?${params.toString()}`,
+    {
+      method: 'DELETE',
+    }
+  );
+};
 
 export const fetchMyApartmentByPinRemote = (buildingId: string, apartmentId: string, pin: string) =>
   apiRequest<{ ok: boolean } & MyApartmentPrivateSummary>(

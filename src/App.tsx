@@ -32,6 +32,12 @@ const ResidentTreasuryPage = lazy(() =>
 const ResidentIncidentsPage = lazy(() =>
   import('./features/resident/ResidentIncidentsPage').then((m) => ({ default: m.ResidentIncidentsPage }))
 );
+const ResidentBadgesPage = lazy(() =>
+  import('./features/resident/ResidentBadgesPage').then((m) => ({ default: m.ResidentBadgesPage }))
+);
+const BureauBadgesPage = lazy(() =>
+  import('./features/badges/BureauBadgesPage').then((m) => ({ default: m.BureauBadgesPage }))
+);
 const ResidentNoticesPage = lazy(() =>
   import('./features/resident/ResidentNoticesPage').then((m) => ({ default: m.ResidentNoticesPage }))
 );
@@ -204,6 +210,8 @@ const AppShell: React.FC = () => {
           return <ResidentTreasuryPage />;
         case 'incidents':
           return <ResidentIncidentsPage onNavigateTab={(tab) => navigate(tab, 'resident')} />;
+        case 'badges':
+          return <ResidentBadgesPage />;
         case 'notices':
           return (
             <ResidentNoticesPage
@@ -256,6 +264,8 @@ const AppShell: React.FC = () => {
         );
       case 'incidents':
         return <MaintenancePage />;
+      case 'badges':
+        return <BureauBadgesPage />;
       case 'treasury':
         return <TreasuryPage />;
       case 'notices':
