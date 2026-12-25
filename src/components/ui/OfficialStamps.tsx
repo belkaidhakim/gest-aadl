@@ -37,7 +37,7 @@ export const SyndicOfficialStamp: React.FC<SyndicOfficialStampProps> = ({
       ? 'TRÉSORERIE'
       : variant === 'technical'
       ? 'SERVICE TECHNIQUE'
-      : 'BUREAU DU SYNDIC')
+      : 'COMITÉ DU BÂTIMENT')
   ).toUpperCase();
 
   const bldgShort = (building.buildingNumber || 'BÂTIMENT AADL').toUpperCase();
@@ -90,7 +90,7 @@ export const SyndicOfficialStamp: React.FC<SyndicOfficialStampProps> = ({
           fontFamily="ui-sans-serif, system-ui, sans-serif"
         >
           <textPath href={`#${topArcId}`} startOffset="50%" textAnchor="middle">
-            ★ SYNDIC DE COPROPRIÉTÉ · AADL ★
+            ★ COMITÉ DE COPROPRIÉTÉ · AADL ★
           </textPath>
         </text>
 

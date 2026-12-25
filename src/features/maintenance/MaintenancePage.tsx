@@ -509,7 +509,7 @@ export const MaintenancePage: React.FC = () => {
       {/* Modals */}
       {isNewModalOpen && (
         <NewIncidentModal
-          defaultReporter={data.building.syndicPresident}
+          defaultReporter="Président (Comité)"
           vendors={data.vendors}
           totalFloors={data.building.totalFloors}
           onClose={() => setIsNewModalOpen(false)}
@@ -519,7 +519,7 @@ export const MaintenancePage: React.FC = () => {
 
       {editingIncident && (
         <NewIncidentModal
-          defaultReporter={data.building.syndicPresident}
+          defaultReporter="Président (Comité)"
           vendors={data.vendors}
           totalFloors={data.building.totalFloors}
           initialIncident={editingIncident}

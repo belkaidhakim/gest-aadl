@@ -275,7 +275,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       '',
       `🔧 *Équipements* : Ascenseurs ${operationalElevators}/${totalElevators} opérationnels · Pannes ouvertes : ${openIncidents.length}`,
       '',
-      `Syndic ${data.building.buildingNumber} — ${data.building.syndicPresident}`,
+      `Comité ${data.building.buildingNumber} — Président`,
     ];
     return lines.join('\n');
   };
@@ -295,7 +295,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }`
       ),
       '',
-      `Merci de régulariser auprès de ${data.building.syndicPresident}.`,
+      `Merci de régulariser auprès du Président du Comité.`,
     ];
     navigator.clipboard.writeText(lines.join('\n'));
     toast.success(lang === 'ar' ? 'تم نسخ القائمة الجماعية' : 'Liste groupée copiée pour WhatsApp');
@@ -369,7 +369,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-slate-400" />
                   <span>
-                    {t('syndic')} : <strong>{data.building.syndicPresident}</strong>
+                    {t('syndic')} : <strong>{lang === 'ar' ? 'الرئيس' : 'Président'}</strong>
                   </span>
                 </div>
                 {data.building.syndicPhone && data.building.syndicPhone !== '-' && (
@@ -1312,17 +1312,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">Le Trésorier</span>
               <SyndicOfficialStamp building={data.building} variant="treasurer" compact />
-              <span className="font-bold text-slate-900">{data.building.committee?.treasurer || '—'}</span>
+              <span className="font-bold text-slate-900">Le Trésorier</span>
             </div>
             <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">Resp. Technique</span>
               <SyndicOfficialStamp building={data.building} variant="technical" compact />
-              <span className="font-bold text-slate-900">{data.building.committee?.technicalLead || '—'}</span>
+              <span className="font-bold text-slate-900">Resp. Technique</span>
             </div>
             <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">Le Président</span>
               <SyndicOfficialStamp building={data.building} variant="president" compact />
-              <span className="font-bold text-slate-900">{data.building.syndicPresident}</span>
+              <span className="font-bold text-slate-900">Le Président</span>
             </div>
           </div>
         </div>

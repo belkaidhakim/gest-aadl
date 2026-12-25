@@ -69,7 +69,7 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
         : `⚠️ Solde restant à apurer : *${formatDZD(totalRemaining, lang)}*`,
       `💰 Total cotisations réglées : ${formatDZD(totalPaidAllTime, lang)}`,
       '',
-      `Délivré par le Président du Syndic — ${building.syndicPresident}`,
+      `Délivré par le Président du Comité`,
     ].join('\n');
 
     navigator.clipboard.writeText(text).catch(() => {});
@@ -165,8 +165,8 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
 
         <div className="space-y-3 leading-relaxed text-slate-800">
           <p>
-            Je soussigné, <strong>{building.syndicPresident}</strong>, agissant en qualité de Président du Comité
-            Syndical des Copropriétaires du bâtiment <strong>{building.buildingNumber}</strong> ({building.residenceName},{' '}
+            Je soussigné, le <strong>Président du Comité</strong> des Copropriétaires du bâtiment{' '}
+            <strong>{building.buildingNumber}</strong> ({building.residenceName},{' '}
             {building.wilaya}), atteste par la présente que le logement désigné ci-dessous :
           </p>
 
@@ -297,17 +297,17 @@ export const QuitusModal: React.FC<QuitusModalProps> = ({
         <div className="pt-4 grid grid-cols-2 gap-6 items-end text-xs print-avoid-break">
           <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase text-slate-500">
-              Visa Trésorier du Syndic
+              Visa Trésorier du Comité
             </span>
             <SyndicOfficialStamp building={building} variant="treasurer" compact />
-            <span className="font-bold text-slate-900">{building.committee?.treasurer || '—'}</span>
+            <span className="font-bold text-slate-900">Le Trésorier</span>
           </div>
 
           <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center justify-between gap-1">
             <span className="text-[10px] font-bold uppercase text-slate-500">{t('stampAndSignature')}</span>
             <SyndicOfficialStamp building={building} variant="president" compact />
             <div className="text-xs font-bold text-slate-900">
-              {building.syndicPresident}
+              Le Président
               <span className="block text-[10px] font-normal text-slate-500">{t('syndicPresidentRole')}</span>
             </div>
           </div>

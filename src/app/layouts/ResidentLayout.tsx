@@ -318,7 +318,7 @@ export const ResidentLayout: React.FC<ResidentLayoutProps> = ({
               className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
             >
               <Phone className="w-3.5 h-3.5" />
-              <span>{data.building.syndicPresident} :</span>
+              <span>{lang === 'ar' ? 'رئيس اللجنة :' : 'Président :'}</span>
               <span dir="ltr" className="font-mono">
                 {data.building.syndicPhone}
               </span>

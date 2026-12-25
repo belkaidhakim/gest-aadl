@@ -505,7 +505,7 @@ export const ResidentIncidentsPage: React.FC<ResidentIncidentsPageProps> = ({ on
                 <span>
                   {lang === 'ar'
                     ? 'تفاصيل البلاغ والصور والمحادثة سرية ومحصورة بين صاحب البلاغ ومكتب السانديك.'
-                    : 'Les détails personnels, photos et messages échangés sont strictement confidentiels entre le demandeur et le Syndic.'}
+                    : 'Les détails personnels, photos et messages échangés sont strictement confidentiels entre le demandeur et le Comité.'}
                 </span>
               </div>
             )}
@@ -568,7 +568,7 @@ export const ResidentIncidentsPage: React.FC<ResidentIncidentsPageProps> = ({ on
                   {hasIncidentChatAccess(selectedIncident.id)
                     ? lang === 'ar'
                       ? 'فتح محادثتي السرية مع السانديك'
-                      : 'Ouvrir ma discussion privée avec le Syndic'
+                      : 'Ouvrir ma discussion privée avec le Comité'
                     : lang === 'ar'
                       ? 'فتح قناة المبلّغ (يتطلب رمز المتابعة أو PIN)'
                       : 'Déverrouiller la discussion (Demandeur uniquement)'}
@@ -577,7 +577,7 @@ export const ResidentIncidentsPage: React.FC<ResidentIncidentsPageProps> = ({ on
               <p className="text-[11px] text-slate-500">
                 {lang === 'ar'
                   ? 'هل لاحظت عاجلاً جديداً أو تعطل المصعد؟ تواصل فوراً مع رئيس مكتب السانديك أو أرقام الطوارئ.'
-                  : 'Un nouveau dysfonctionnement ou une urgence ? Contactez directement le Syndic ou les secours.'}
+                  : 'Un nouveau dysfonctionnement ou une urgence ? Contactez directement le Comité ou les secours.'}
               </p>
               <div className="flex flex-wrap gap-2">
                 <a

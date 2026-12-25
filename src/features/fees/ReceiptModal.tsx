@@ -157,7 +157,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             )}
           </p>
           <p className="text-xs text-slate-600">
-            {t('collectedByLabel')} <strong>{payment.collectedBy}</strong>
+            {t('collectedByLabel')} <strong>{lang === 'ar' ? 'اللجنة' : 'Bureau du Comité'}</strong>
           </p>
           {payment.notes && (
             <p className="text-[11px] text-slate-500 italic truncate max-w-[240px] ms-auto">
@@ -250,7 +250,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           <span className="text-[10px] font-bold uppercase text-slate-500">{t('stampAndSignature')}</span>
           <SyndicOfficialStamp building={building} compact={compact} />
           <div className="text-[11px] font-bold text-slate-800 leading-tight">
-            {building.syndicPresident}
+            {lang === 'ar' ? 'الرئيس' : 'Le Président'}
             <span className="block text-[9px] font-normal text-slate-500">{t('syndicPresidentRole')}</span>
           </div>
         </div>

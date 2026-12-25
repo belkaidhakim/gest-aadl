@@ -246,8 +246,8 @@ export const ResidentBadgesPage: React.FC = () => {
             </h2>
             <p className="text-[11px] text-slate-500 mt-0.5">
               {lang === 'ar'
-                ? 'سيتم إرسال طلبك مباشرة إلى مكتب السانديك.'
-                : 'Votre demande est transmise immédiatement au Bureau du Syndic.'}
+                ? 'سيتم إرسال طلبك مباشرة إلى مكتب اللجنة.'
+                : 'Votre demande est transmise immédiatement au Bureau du Comité.'}
             </p>
           </div>
 
@@ -385,7 +385,7 @@ export const ResidentBadgesPage: React.FC = () => {
               <p className="text-xs text-slate-400">
                 {lang === 'ar'
                   ? 'استعمل النموذج المقابل لتقديم أول طلب شريحة لشقتك.'
-                  : 'Utilisez le formulaire ci-contre pour soumettre une demande auprès du Syndic.'}
+                  : 'Utilisez le formulaire ci-contre pour soumettre une demande auprès du Comité.'}
               </p>
             </div>
           ) : (
@@ -489,7 +489,7 @@ export const ResidentBadgesPage: React.FC = () => {
                     {(req.adminNotes || req.assignedCode) && (
                       <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 space-y-1">
                         <div className="text-[11px] font-bold text-sky-800 dark:text-sky-300">
-                          {lang === 'ar' ? 'رد مكتب السانديك :' : 'Réponse du Bureau Syndic :'}
+                          {lang === 'ar' ? 'رد مكتب اللجنة :' : 'Réponse du Bureau du Comité :'}
                         </div>
                         {req.assignedCode && (
                           <div className="font-mono font-bold text-slate-900 dark:text-white">

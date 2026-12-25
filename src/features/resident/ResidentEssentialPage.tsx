@@ -238,7 +238,7 @@ export const ResidentEssentialPage: React.FC<ResidentEssentialPageProps> = ({
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               {data.building.wilaya} · {data.building.ilot} · {data.apartments.length} (R+{data.building.totalFloors}) ·{' '}
-              {t('syndic')} : <strong className="text-white">{data.building.syndicPresident}</strong>
+              {t('syndic')} : <strong className="text-white">{lang === 'ar' ? 'الرئيس' : 'Président'}</strong>
             </p>
           </div>
 

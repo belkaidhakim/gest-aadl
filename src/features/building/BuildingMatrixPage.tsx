@@ -241,7 +241,7 @@ export const BuildingMatrixPage: React.FC<BuildingMatrixPageProps> = ({
       `👉 Code PIN : *${pin}*`,
       `🌐 Lien de l'application : ${portalUrl}`,
       '',
-      `Syndic ${data.building.syndicPresident}`,
+      `Comité ${data.building.buildingNumber}`,
     ].join('\n');
     navigator.clipboard.writeText(msg).catch(() => {});
     const direct = buildWhatsAppUrl(apt.resident.phone, msg);

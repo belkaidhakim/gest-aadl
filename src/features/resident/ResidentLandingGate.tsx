@@ -106,7 +106,7 @@ export const ResidentLandingGate: React.FC = () => {
         </div>
       </div>
 
-      {/* Strictly the 4 Requested Sections: 1. Mon Logement (PIN) | 2. Signaler une panne | 3. Contacter le Syndicat | 4. Urgences */}
+      {/* Strictly the 4 Requested Sections: 1. Mon Logement (PIN) | 2. Signaler une panne | 3. Contacter le Comité | 4. Urgences */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* 1. MON LOGEMENT (CODE PIN -> UNLOCKS FULL INTERFACE) */}
         <div className="bg-white dark:bg-slate-900 border-2 border-emerald-500/70 dark:border-emerald-600/60 rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-5">
@@ -225,7 +225,7 @@ export const ResidentLandingGate: React.FC = () => {
                     <span className="truncate">{inc.title}</span>
                     <span className="inline-flex items-center gap-1 shrink-0 font-bold">
                       <MessageSquare className="w-3.5 h-3.5" />
-                      {lang === 'ar' ? 'محادثتي السرية' : 'Discussion Syndic'}
+                      {lang === 'ar' ? 'محادثتي السرية' : 'Discussion Comité'}
                     </span>
                   </button>
                 ))}
@@ -234,7 +234,7 @@ export const ResidentLandingGate: React.FC = () => {
           </div>
         </div>
 
-        {/* 3. CONTACTER LE SYNDICAT */}
+        {/* 3. CONTACTER LE COMITÉ */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-5">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-sky-50 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
@@ -242,10 +242,10 @@ export const ResidentLandingGate: React.FC = () => {
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                {lang === 'ar' ? 'الاتصال بالسانديك' : 'Contacter le Syndicat'}
+                {lang === 'ar' ? 'الاتصال باللجنة' : 'Contacter le Comité'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {data.building.syndicPresident}
+                {lang === 'ar' ? 'رئيس اللجنة' : 'Président du Comité'}
                 {syndicPhoneClean ? ` · ${syndicPhoneClean}` : ''}
               </p>
             </div>
@@ -257,7 +257,7 @@ export const ResidentLandingGate: React.FC = () => {
               className="py-3 px-4 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors"
             >
               <Phone className="w-4 h-4 text-emerald-400" />
-              <span>{lang === 'ar' ? 'اتصال هاتفي' : 'Appeler le Syndic'}</span>
+              <span>{lang === 'ar' ? 'اتصال هاتفي' : 'Appeler le Comité'}</span>
             </a>
 
             {syndicWaUrl && (

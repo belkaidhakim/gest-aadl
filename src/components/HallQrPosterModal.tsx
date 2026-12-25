@@ -73,7 +73,7 @@ export const HallQrPosterModal: React.FC<HallQrPosterModalProps> = ({ building, 
       <div className="p-7 sm:p-8 bg-white text-slate-900 border-2 border-slate-900 rounded-2xl print-card space-y-5 text-center font-sans">
         <div className="space-y-1 border-b-2 border-emerald-600 pb-4">
           <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-            COMITÉ SYNDICAL DES COPROPRIÉTAIRES · مكتب نقابة الملاك
+            COMITÉ DE GESTION DES COPROPRIÉTAIRES · مكتب لجنة التسيير
           </p>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
             {building.buildingNumber} — {building.residenceName}
@@ -113,7 +113,7 @@ export const HallQrPosterModal: React.FC<HallQrPosterModalProps> = ({ building, 
             <div>
               <strong className="block text-slate-900">Signalement Pannes & Canal Privé</strong>
               <span className="text-slate-600">
-                Signalez une panne avec photo et échangez sur un canal confidentiel réservé au demandeur et au Syndic.
+                Signalez une panne avec photo et échangez sur un canal confidentiel réservé au demandeur et au Comité.
               </span>
             </div>
           </div>
@@ -149,40 +149,41 @@ export const HallQrPosterModal: React.FC<HallQrPosterModalProps> = ({ building, 
           </div>
         </div>
 
-        {/* Synchronized Committee Contacts */}
+        {/* Committee Contacts (Role titles only — no personal names) */}
         <div className="pt-3.5 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-slate-700">
           <div className="p-2 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-[10px] font-bold uppercase text-emerald-700 block">Président</span>
-            <strong className="block text-slate-900 truncate">{building.syndicPresident}</strong>
             {building.syndicPhone && (
-              <span className="font-mono" dir="ltr">
+              <span className="font-mono font-bold text-slate-900" dir="ltr">
                 📞 {building.syndicPhone}
               </span>
             )}
           </div>
           <div className="p-2 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-[10px] font-bold uppercase text-slate-500 block">Trésorier</span>
-            <strong className="block text-slate-900 truncate">{building.committee?.treasurer || '—'}</strong>
-            {building.committee?.treasurerPhone && (
-              <span className="font-mono" dir="ltr">
+            {building.committee?.treasurerPhone ? (
+              <span className="font-mono font-bold text-slate-900" dir="ltr">
                 📞 {building.committee.treasurerPhone}
               </span>
+            ) : (
+              <span className="text-slate-400">—</span>
             )}
           </div>
           <div className="p-2 rounded-lg bg-slate-50 border border-slate-200">
             <span className="text-[10px] font-bold uppercase text-slate-500 block">Resp. Technique</span>
-            <strong className="block text-slate-900 truncate">{building.committee?.technicalLead || '—'}</strong>
-            {building.committee?.technicalLeadPhone && (
-              <span className="font-mono" dir="ltr">
+            {building.committee?.technicalLeadPhone ? (
+              <span className="font-mono font-bold text-slate-900" dir="ltr">
                 📞 {building.committee.technicalLeadPhone}
               </span>
+            ) : (
+              <span className="text-slate-400">—</span>
             )}
           </div>
         </div>
 
         {/* Official Stamp & Certification Footer */}
         <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
-          <PaidOfficialStamp label="PAYÉ & CERTIFIÉ" subLabel="PORTAIL OFFICIEL SYNDIC" size="md" />
+          <PaidOfficialStamp label="PAYÉ & CERTIFIÉ" subLabel="PORTAIL OFFICIEL COMITÉ" size="md" />
           <div className="flex items-center gap-2">
             <SyndicOfficialStamp building={building} compact />
           </div>

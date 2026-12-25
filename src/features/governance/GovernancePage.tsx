@@ -706,7 +706,7 @@ export const GovernancePage: React.FC<GovernancePageProps> = ({
         <NewMinutesModal
           buildingNumber={data.building.buildingNumber}
           apartments={data.apartments}
-          defaultPresident={data.building.committee?.president || data.building.syndicPresident}
+          defaultPresident="Président"
           defaultSecretary={data.building.committee?.treasurer || 'Secrétaire'}
           initialMinutes={editingMinutes}
           onClose={() => {

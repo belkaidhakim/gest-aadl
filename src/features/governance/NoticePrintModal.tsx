@@ -231,10 +231,10 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
 
             <div className="p-4 bg-slate-50 border-s-4 border-slate-900 text-xs text-slate-700 space-y-1 print-avoid-break">
               <p>
-                <strong>{lang === 'ar' ? 'للاستفسار أو الطوارئ:' : 'Contacts du Bureau Syndic :'}</strong>
+                <strong>{lang === 'ar' ? 'للاستفسار أو الطوارئ:' : 'Contacts du Comité :'}</strong>
               </p>
               <p>
-                Président : <strong>{building.syndicPresident}</strong>
+                <strong>Président</strong>
                 {building.syndicPhone ? (
                   <>
                     {' '}
@@ -242,16 +242,14 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
                   </>
                 ) : null}
               </p>
-              {building.committee?.treasurer && (
+              {building.committee?.treasurerPhone && (
                 <p>
-                  Trésorier : <strong>{building.committee.treasurer}</strong>
-                  {building.committee.treasurerPhone ? ` — ${building.committee.treasurerPhone}` : ''}
+                  <strong>Trésorier</strong> — <span dir="ltr">{building.committee.treasurerPhone}</span>
                 </p>
               )}
-              {building.committee?.technicalLead && (
+              {building.committee?.technicalLeadPhone && (
                 <p>
-                  Resp. Technique : <strong>{building.committee.technicalLead}</strong>
-                  {building.committee.technicalLeadPhone ? ` — ${building.committee.technicalLeadPhone}` : ''}
+                  <strong>Resp. Technique</strong> — <span dir="ltr">{building.committee.technicalLeadPhone}</span>
                 </p>
               )}
               {elevatorVendor && (
@@ -380,12 +378,10 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
             </div>
 
             <p className="text-xs text-slate-700 text-center font-medium bg-slate-50 p-2.5 rounded border border-slate-200">
-              Règlement auprès du Président ({building.syndicPresident} — <span dir="ltr">{building.syndicPhone}</span>)
-              {building.committee?.treasurer
-                ? ` ou du Trésorier (${building.committee.treasurer}${
-                    building.committee.treasurerPhone ? ` — ${building.committee.treasurerPhone}` : ''
-                  })`
-                : ''}{' '}
+              Règlement auprès du Président (<span dir="ltr">{building.syndicPhone}</span>)
+              {building.committee?.treasurerPhone
+                ? ` ou du Trésorier (${building.committee.treasurerPhone})`
+                : ' ou du Trésorier'}{' '}
               contre quittance officielle, ou déclaration de virement BaridiMob / CCP sur le portail.
             </p>
           </div>
@@ -475,14 +471,14 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
                   {lang === 'ar' ? 'رئيس الجلسة' : 'Président de Séance'}
                 </span>
                 <SyndicOfficialStamp building={building} compact />
-                <span className="font-bold text-slate-900">{minutes.presidentName}</span>
+                <span className="font-bold text-slate-900">{lang === 'ar' ? 'رئيس الجلسة' : 'Le Président'}</span>
               </div>
               <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 flex flex-col items-center justify-between gap-1">
                 <span className="text-[10px] font-bold uppercase text-slate-500">
                   {lang === 'ar' ? 'أمين الجلسة' : 'Secrétaire de Séance'}
                 </span>
                 <PaidOfficialStamp label="PAYÉ & VALIDÉ" subLabel="PV CERTIFIÉ AG" size="md" />
-                <span className="font-bold text-slate-900">{minutes.secretaryName}</span>
+                <span className="font-bold text-slate-900">{lang === 'ar' ? 'أمين الجلسة' : 'Le Secrétaire'}</span>
               </div>
             </div>
           </div>
@@ -528,7 +524,7 @@ export const NoticePrintModal: React.FC<NoticePrintModalProps> = ({
             <div className="text-center border border-dashed border-slate-300 rounded-xl p-3 w-56 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">{t('syndicStamp')}</span>
               <SyndicOfficialStamp building={building} compact />
-              <span className="text-xs font-bold text-slate-900">{building.syndicPresident}</span>
+              <span className="text-xs font-bold text-slate-900">{lang === 'ar' ? 'الرئيس' : 'Le Président'}</span>
             </div>
           </div>
         )}

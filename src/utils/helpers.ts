@@ -135,14 +135,14 @@ export function generateFeeReminderText(
   unpaidMonths: string[],
   totalAmountDZD: number,
   syndicPhone: string,
-  syndicPresident = 'le responsable de bâtiment',
+  _syndicPresident = '',
   lang: Language = 'fr'
 ): string {
   const monthsStr = unpaidMonths.map((m) => formatMonthName(m, lang)).join(lang === 'ar' ? '، ' : ', ');
   if (lang === 'ar') {
-    return `السلام عليكم ${residentName}،\n\nتذكير من مكتب السانديك بخصوص ${buildingName} (${apartmentNumber}) :\nنرجو منكم التكرم بتسوية اشتراك الملكية المشتركة للفترة: ${monthsStr}.\nالمبلغ المستحق: ${formatDZD(totalAmountDZD, 'ar')}.\nطريقة الدفع: نقداً مباشرة لدى مسؤول العمارة ${syndicPresident} (${syndicPhone}) مقابل استلام وصل رسمي فوري.\n\nتسمح هذه المساهمات بضمان صيانة المصعدين، تشغيل مضخة المياه وإنارة الأجزاء المشتركة.\n\nشكراً لتعاونكم.\nسانديك ${buildingName}`;
+    return `السلام عليكم ${residentName}،\n\nتذكير من لجنة التسيير بخصوص ${buildingName} (${apartmentNumber}) :\nنرجو منكم التكرم بتسوية اشتراك الملكية المشتركة للفترة: ${monthsStr}.\nالمبلغ المستحق: ${formatDZD(totalAmountDZD, 'ar')}.\nطريقة الدفع: نقداً مباشرة لدى رئيس اللجنة (${syndicPhone}) مقابل استلام وصل رسمي فوري.\n\nتسمح هذه المساهمات بضمان صيانة المصعد، تشغيل مضخة المياه وإنارة الأجزاء المشتركة.\n\nشكراً لتعاونكم.\nلجنة ${buildingName}`;
   }
-  return `Salam ${residentName},\n\nRappel du Syndic pour le ${buildingName} (${apartmentNumber}) :\nNous vous prions de bien vouloir régulariser votre cotisation de copropriété pour la période : ${monthsStr}.\nMontant dû : ${formatDZD(totalAmountDZD, 'fr')}.\nModalité : Paiement en espèces directement auprès du responsable de bâtiment ${syndicPresident} (${syndicPhone}) contre remise immédiate de quittance officielle.\n\nCes fonds permettent d'assurer l'entretien de l'ascenseur, le bon fonctionnement du surpresseur d'eau et l'éclairage des parties communes.\n\nMerci de votre collaboration.\nSyndic ${buildingName}`;
+  return `Salam ${residentName},\n\nRappel du Comité pour le ${buildingName} (${apartmentNumber}) :\nNous vous prions de bien vouloir régulariser votre cotisation de copropriété pour la période : ${monthsStr}.\nMontant dû : ${formatDZD(totalAmountDZD, 'fr')}.\nModalité : Paiement en espèces directement auprès du Président du Comité (${syndicPhone}) contre remise immédiate de quittance officielle.\n\nCes fonds permettent d'assurer l'entretien de l'ascenseur, le bon fonctionnement du surpresseur d'eau et l'éclairage des parties communes.\n\nMerci de votre collaboration.\nComité ${buildingName}`;
 }
 
 export function computeNextDueDate(baseDateStr: string, frequency: 'hebdomadaire' | 'mensuel' | 'trimestriel' | 'semestriel' | 'annuel'): string {
@@ -282,7 +282,7 @@ export function generateReceiptWhatsAppText(
         ? `⏳ الباقي للتسوية : ${formatDZD(remainingDueDZD, 'ar')}`
         : `✨ الوضعية : *مسواة بالكامل (0 دج متبقي)*`,
       '',
-      `شكراً لمساهمتكم — رئيس السانديك ${building.syndicPresident}`,
+      `شكراً لمساهمتكم — رئيس اللجنة`,
     ].join('\n');
   }
   return [
@@ -295,7 +295,7 @@ export function generateReceiptWhatsAppText(
       ? `⏳ Reste à régulariser : ${formatDZD(remainingDueDZD, 'fr')}`
       : `✨ Situation : *Soldée (0 DZD restant)*`,
     '',
-    `Merci pour votre contribution — Syndic ${building.syndicPresident}`,
+    `Merci pour votre contribution — Comité ${building.buildingNumber}`,
   ].join('\n');
 }
 
@@ -321,7 +321,7 @@ export function generateNoticeWhatsAppText(
     '',
     notice.message,
     '',
-    `Bureau du Syndic — ${building.syndicPresident}`,
+    `Bureau du Comité — ${building.buildingNumber}`,
   ].join('\n');
 }
 

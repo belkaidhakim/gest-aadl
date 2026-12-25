@@ -230,7 +230,7 @@ export const BureauBadgesPage: React.FC = () => {
             const st = getBadgeStyle(req.status);
             const waText =
               req.status === 'ready'
-                ? `Bonjour ${req.residentName} (${req.apartmentNumber}),\nVotre puce d'accès (${req.requestNumber} · ${SCOPE_LABELS[req.badgeType].fr} x${req.quantity}) est prête ! Vous pouvez passer la récupérer auprès du Syndic (${data.building.syndicPresident}).`
+                ? `Bonjour ${req.residentName} (${req.apartmentNumber}),\nVotre puce d'accès (${req.requestNumber} · ${SCOPE_LABELS[req.badgeType].fr} x${req.quantity}) est prête ! Vous pouvez passer la récupérer auprès du Comité.`
                 : `Bonjour ${req.residentName} (${req.apartmentNumber}),\nConcernant votre demande de puce ${req.requestNumber} (${REASON_LABELS[req.reason].fr} x${req.quantity}) — statut : ${st.label}.`;
             const waUrl = buildWhatsAppUrl(req.phone || '', waText);
 
@@ -349,7 +349,7 @@ export const BureauBadgesPage: React.FC = () => {
                     {req.adminNotes && (
                       <div className="p-2.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200">
                         <strong className="text-[10px] uppercase text-sky-600 block mb-0.5">
-                          Réponse Syndic {req.handledBy ? `(${req.handledBy})` : ''}
+                          Réponse du Comité
                         </strong>
                         {req.adminNotes}
                       </div>
@@ -405,7 +405,7 @@ export const BureauBadgesPage: React.FC = () => {
                 rows={3}
                 value={adminNotes}
                 onChange={(e) => setAdminNotes(e.target.value)}
-                placeholder="Ex: Disponible au bureau du Syndic entre 18h et 20h."
+                placeholder="Ex: Disponible auprès du Comité entre 18h et 20h."
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white resize-none"
               />
             </div>

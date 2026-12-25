@@ -165,21 +165,21 @@ async function ensureInitialized(sql) {
           {
             id: 'usr-president',
             username: 'president',
-            fullName: 'M. MELLIKECHE FERHAT',
+            fullName: 'Président du Comité',
             role: 'president',
             password: process.env.SYNDIC_DEFAULT_PASSWORD || 'syndic2026',
           },
           {
             id: 'usr-tresorier',
             username: 'tresorier',
-            fullName: 'M. HAMOUDI NOURDINE',
+            fullName: 'Trésorier du Comité',
             role: 'treasurer',
             password: process.env.SYNDIC_TREASURER_PASSWORD || 'tresorier2026',
           },
           {
             id: 'usr-technique',
             username: 'technique',
-            fullName: 'M. BELKACEMI OMAR',
+            fullName: 'Responsable Technique',
             role: 'technical',
             password: process.env.SYNDIC_TECH_PASSWORD || 'tech2026',
           },
@@ -430,6 +430,19 @@ async function ensureInitialized(sql) {
       }
     }
 
+    // One-time anonymize committee member names on default Bureau accounts
+    const comiteUsersLock = await sql`
+      INSERT INTO gest_meta (key, value)
+      VALUES ('rename_syndic_to_comite_users_v1', '1')
+      ON CONFLICT (key) DO NOTHING
+      RETURNING key
+    `;
+    if (comiteUsersLock.length > 0) {
+      await sql`UPDATE gest_users SET full_name = 'Président du Comité' WHERE username = 'president'`;
+      await sql`UPDATE gest_users SET full_name = 'Trésorier du Comité' WHERE username = 'tresorier'`;
+      await sql`UPDATE gest_users SET full_name = 'Responsable Technique' WHERE username = 'technique'`;
+    }
+
     return cachedSessionSecret;
   })();
 
@@ -598,6 +611,7 @@ function sanitizeDataForResident(data) {
     payments: (data.payments || []).map((p) => ({
       ...p,
       residentName: 'Copropriétaire',
+      collectedBy: 'Bureau du Comité',
     })),
     paymentDeclarations: [],
     badgeRequests: [],
@@ -1080,20 +1094,10 @@ function applyApartmentUpdateServer(updatedAptInput, building, apartments) {
   return { apartment: finalUpdatedApt, building: syncedBuilding, apartments: cleanedApts };
 }
 
-async function syncDefaultBureauUsers(sql, building) {
-  const c = building?.committee || {};
-  const pres = String(building?.syndicPresident || c.president || '').trim();
-  const treas = String(c.treasurer || '').trim();
-  const tech = String(c.technicalLead || '').trim();
-  if (pres) {
-    await sql`UPDATE gest_users SET full_name = ${pres} WHERE username = 'president'`;
-  }
-  if (treas) {
-    await sql`UPDATE gest_users SET full_name = ${treas} WHERE username = 'tresorier'`;
-  }
-  if (tech) {
-    await sql`UPDATE gest_users SET full_name = ${tech} WHERE username = 'technique'`;
-  }
+async function syncDefaultBureauUsers(sql) {
+  await sql`UPDATE gest_users SET full_name = 'Président du Comité' WHERE username = 'president'`;
+  await sql`UPDATE gest_users SET full_name = 'Trésorier du Comité' WHERE username = 'tresorier'`;
+  await sql`UPDATE gest_users SET full_name = 'Responsable Technique' WHERE username = 'technique'`;
 }
 
 async function getBuildingState(sql, buildingId) {

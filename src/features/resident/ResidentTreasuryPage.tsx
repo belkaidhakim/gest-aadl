@@ -637,7 +637,7 @@ export const ResidentTreasuryPage: React.FC = () => {
                   {selectedTx.type === 'recette' ? '+' : '-'} {formatDZD(selectedTx.amountDZD, lang)}
                 </div>
               </div>
-              <PaidOfficialStamp label="PAYÉ" subLabel="CERTIFIÉ SYNDIC" size="md" />
+              <PaidOfficialStamp label="PAYÉ" subLabel="CERTIFIÉ COMITÉ" size="md" />
             </div>
 
             <div className="grid grid-cols-2 gap-3">

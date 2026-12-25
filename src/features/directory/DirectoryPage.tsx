@@ -197,7 +197,7 @@ export const DirectoryPage: React.FC = () => {
               {cleanSyncPhone(data.building.syndicPhone) || '—'}
             </span>
             <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
-              {data.building.buildingNumber} · {data.building.syndicPresident}
+              {data.building.buildingNumber} · {lang === 'ar' ? 'الرئيس' : 'Président'}
             </p>
           </div>
           {cleanSyncPhone(data.building.syndicPhone) && (
@@ -211,16 +211,16 @@ export const DirectoryPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Synchronized Bureau Syndic Members Strip */}
+      {/* Committee Members Strip (Role titles & phones only — no personal names) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
             {lang === 'ar'
-              ? `أعضاء مكتب السانديك — ${data.building.buildingNumber}`
-              : `Membres du Bureau Syndic — ${data.building.buildingNumber}`}
+              ? `أعضاء مكتب اللجنة — ${data.building.buildingNumber}`
+              : `Membres du Comité — ${data.building.buildingNumber}`}
           </h3>
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-            {lang === 'ar' ? 'متزامن مع قائمة السكان' : 'Synchronisé avec les résidents du bâtiment'}
+            {lang === 'ar' ? 'جهات الاتصال الرسمية للعمارة' : 'Contacts officiels du bâtiment'}
           </span>
         </div>
 
@@ -228,8 +228,8 @@ export const DirectoryPage: React.FC = () => {
           {[
             {
               key: 'pres',
-              roleLabel: lang === 'ar' ? 'رئيس مكتب السانديك' : 'Président du Syndic',
-              name: data.building.syndicPresident,
+              roleLabel: lang === 'ar' ? 'رئيس اللجنة' : 'Président du Comité',
+              name: lang === 'ar' ? 'الرئيس' : 'Président',
               phone: cleanSyncPhone(data.building.syndicPhone),
               aptNumber: data.apartments.find(
                 (a) => a.id === data.building.committee?.presidentApartmentId
@@ -238,8 +238,8 @@ export const DirectoryPage: React.FC = () => {
             },
             {
               key: 'treas',
-              roleLabel: lang === 'ar' ? 'أمين المال' : 'Trésorier',
-              name: data.building.committee?.treasurer || (lang === 'ar' ? 'غير معين' : 'Non désigné'),
+              roleLabel: lang === 'ar' ? 'أمين المال' : 'Trésorier du Comité',
+              name: lang === 'ar' ? 'أمين المال' : 'Trésorier',
               phone: cleanSyncPhone(data.building.committee?.treasurerPhone),
               aptNumber: data.apartments.find(
                 (a) => a.id === data.building.committee?.treasurerApartmentId
@@ -248,9 +248,8 @@ export const DirectoryPage: React.FC = () => {
             },
             {
               key: 'tech',
-              roleLabel: lang === 'ar' ? 'المسؤول التقني' : 'Responsable Technique',
-              name:
-                data.building.committee?.technicalLead || (lang === 'ar' ? 'غير معين' : 'Non désigné'),
+              roleLabel: lang === 'ar' ? 'المسؤول التقني' : 'Service Technique',
+              name: lang === 'ar' ? 'المسؤول التقني' : 'Responsable Technique',
               phone: cleanSyncPhone(data.building.committee?.technicalLeadPhone),
               aptNumber: data.apartments.find(
                 (a) => a.id === data.building.committee?.technicalLeadApartmentId

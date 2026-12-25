@@ -119,16 +119,16 @@ export const ResidentEmergenciesPage: React.FC = () => {
       title: lang === 'ar' ? 'توقف المصعد وبداخله أشخاص' : 'Ascenseur bloqué avec passager',
       desc:
         lang === 'ar'
-          ? 'حافظ على الهدوء، لا تحاول فتح الباب بالقوة. اضغط على جرس التنبيه واتصل بمصلحة المصاعد 24/7 وبمكتب السانديك.'
-          : "Gardez votre calme et ne forcez jamais les portes. Appuyez sur l'alarme et appelez le mainteneur 24h/7j + le Syndic.",
+          ? 'حافظ على الهدوء، لا تحاول فتح الباب بالقوة. اضغط على جرس التنبيه واتصل بمصلحة المصاعد 24/7 وبمكتب اللجنة.'
+          : "Gardez votre calme et ne forcez jamais les portes. Appuyez sur l'alarme et appelez le mainteneur 24h/7j + le Comité.",
     },
     {
       icon: <Droplet className="w-5 h-5 text-sky-500" />,
       title: lang === 'ar' ? 'تسرب مائي أو انقطاع التزويد' : "Fuite importante ou panne d'eau",
       desc:
         lang === 'ar'
-          ? 'أغلق صمام الشقة أولاً. إذا كان العطل في العمود المشترك أو الخزان، أعلم السانديك أو السباك المعتمد.'
-          : 'Fermez votre vanne palière. Pour une fuite en colonne montante ou bâche à eau, contactez le Syndic et le plombier.',
+          ? 'أغلق صمام الشقة أولاً. إذا كان العطل في العمود المشترك أو الخزان، أعلم اللجنة أو السباك المعتمد.'
+          : 'Fermez votre vanne palière. Pour une fuite en colonne montante ou bâche à eau, contactez le Comité et le plombier.',
     },
     {
       icon: <Zap className="w-5 h-5 text-rose-500" />,
@@ -152,8 +152,8 @@ export const ResidentEmergenciesPage: React.FC = () => {
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
           {lang === 'ar'
-            ? 'اتصال مباشر بضغطة زر بمصالح الإنقاذ، مكتب السانديك والتقنيين المكلفين بصيانة العمارة.'
-            : 'Appelez directement en un clic les secours nationaux, le Bureau Syndic et les prestataires agréés de votre cage.'}
+            ? 'اتصال مباشر بضغطة زر بمصالح الإنقاذ، مكتب اللجنة والتقنيين المكلفين بصيانة العمارة.'
+            : 'Appelez directement en un clic les secours nationaux, le Bureau du Comité et les prestataires agréés de votre cage.'}
         </p>
       </div>
 
@@ -211,8 +211,8 @@ export const ResidentEmergenciesPage: React.FC = () => {
           {[
             {
               key: 'syndic',
-              roleLabel: lang === 'ar' ? 'رئيس مكتب السانديك' : 'Président du Syndic',
-              name: data.building.syndicPresident,
+              roleLabel: lang === 'ar' ? 'رئيس اللجنة' : 'Président du Comité',
+              name: lang === 'ar' ? 'الرئيس' : 'Président',
               phone: (data.building.syndicPhone || '').trim(),
               aptNum: data.apartments.find(
                 (a) => a.id === data.building.committee?.presidentApartmentId
@@ -221,10 +221,8 @@ export const ResidentEmergenciesPage: React.FC = () => {
             },
             {
               key: 'treasurer',
-              roleLabel: lang === 'ar' ? 'أمين المال' : 'Trésorier',
-              name:
-                data.building.committee?.treasurer ||
-                (lang === 'ar' ? 'لجنة المال' : 'Bureau Finances'),
+              roleLabel: lang === 'ar' ? 'أمين المال' : 'Trésorier du Comité',
+              name: lang === 'ar' ? 'أمين المال' : 'Trésorier',
               phone: (data.building.committee?.treasurerPhone || '').trim(),
               aptNum: data.apartments.find(
                 (a) => a.id === data.building.committee?.treasurerApartmentId
@@ -233,10 +231,8 @@ export const ResidentEmergenciesPage: React.FC = () => {
             },
             {
               key: 'technical',
-              roleLabel: lang === 'ar' ? 'المسؤول التقني' : 'Responsable Technique',
-              name:
-                data.building.committee?.technicalLead ||
-                (lang === 'ar' ? 'خلية الصيانة' : 'Cellule Technique'),
+              roleLabel: lang === 'ar' ? 'المسؤول التقني' : 'Service Technique',
+              name: lang === 'ar' ? 'المسؤول التقني' : 'Responsable Technique',
               phone: (data.building.committee?.technicalLeadPhone || '').trim(),
               aptNum: data.apartments.find(
                 (a) => a.id === data.building.committee?.technicalLeadApartmentId

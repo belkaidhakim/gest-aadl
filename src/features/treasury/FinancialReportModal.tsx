@@ -563,19 +563,19 @@ export const FinancialReportModal: React.FC<FinancialReportModalProps> = ({
                 {lang === 'ar' ? 'أمين المال' : 'Le Trésorier'}
               </span>
               <SyndicOfficialStamp building={building} variant="treasurer" compact />
-              <span className="font-bold text-slate-900">{building.committee?.treasurer || '—'}</span>
+              <span className="font-bold text-slate-900">{lang === 'ar' ? 'أمين المال' : 'Le Trésorier'}</span>
             </div>
             <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">
                 {lang === 'ar' ? 'المسؤول التقني' : 'Resp. Technique'}
               </span>
               <SyndicOfficialStamp building={building} variant="technical" compact />
-              <span className="font-bold text-slate-900">{building.committee?.technicalLead || '—'}</span>
+              <span className="font-bold text-slate-900">{lang === 'ar' ? 'المسؤول التقني' : 'Resp. Technique'}</span>
             </div>
             <div className="text-center border border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between gap-1">
               <span className="text-[10px] font-bold uppercase text-slate-500">{t('syndicStamp')}</span>
               <SyndicOfficialStamp building={building} variant="president" compact />
-              <span className="font-bold text-slate-900">{building.syndicPresident}</span>
+              <span className="font-bold text-slate-900">{lang === 'ar' ? 'الرئيس' : 'Le Président'}</span>
             </div>
           </div>
         </div>

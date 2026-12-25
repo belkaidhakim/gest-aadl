@@ -684,7 +684,7 @@ export const FeesPage: React.FC<FeesPageProps> = ({
                           amountDZD: Number(collectAmount),
                           paymentDate: new Date().toISOString(),
                           paymentMethod: collectMethod,
-                          collectedBy: user.fullName || data.building.syndicPresident,
+                          collectedBy: 'Bureau du Comité',
                         };
                         await recordSpecialCallContribution(sc.id, contrib);
                         setCollectCallId(null);

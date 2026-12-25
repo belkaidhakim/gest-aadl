@@ -391,7 +391,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [user, setUser] = useState<AuthUser>({
     id: 'usr-local',
     username: 'president',
-    fullName: initialAppData.building.syndicPresident,
+    fullName: 'Président du Comité',
     role: 'president',
   });
   const [serverConnected, setServerConnected] = useState<boolean>(false);
@@ -1829,7 +1829,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           amountDZD: decl.amountDZD,
           paymentDate: new Date().toISOString(),
           paymentMethod: decl.paymentMethod,
-          collectedBy: user.fullName || data.building.syndicPresident,
+          collectedBy: 'Bureau du Comité',
           notes: decl.reference ? `Réf: ${decl.reference}` : decl.notes,
         };
         const tx: Transaction = {
@@ -1878,7 +1878,7 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         amountDZD: decl.amountDZD,
         paymentDate: new Date().toISOString(),
         paymentMethod: decl.paymentMethod,
-        collectedBy: user.fullName || data.building.syndicPresident,
+        collectedBy: 'Bureau du Comité',
         notes: decl.reference || decl.notes || 'Validé depuis déclaration BaridiMob/CCP',
       };
       const tx: Transaction = {
@@ -2347,14 +2347,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         activeBuildingId
       );
       setUser((prev) => {
-        if (prev.username === 'president' && nextBuilding.syndicPresident) {
-          return { ...prev, fullName: nextBuilding.syndicPresident };
+        if (prev.username === 'president') {
+          return { ...prev, fullName: 'Président du Comité' };
         }
-        if (prev.username === 'tresorier' && nextBuilding.committee?.treasurer) {
-          return { ...prev, fullName: nextBuilding.committee.treasurer };
+        if (prev.username === 'tresorier') {
+          return { ...prev, fullName: 'Trésorier du Comité' };
         }
-        if (prev.username === 'technique' && nextBuilding.committee?.technicalLead) {
-          return { ...prev, fullName: nextBuilding.committee.technicalLead };
+        if (prev.username === 'technique') {
+          return { ...prev, fullName: 'Responsable Technique' };
         }
         return prev;
       });
@@ -2387,14 +2387,14 @@ export const AppStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         activeBuildingId
       );
       setUser((prev) => {
-        if (prev.username === 'president' && nextBuilding.syndicPresident) {
-          return { ...prev, fullName: nextBuilding.syndicPresident };
+        if (prev.username === 'president') {
+          return { ...prev, fullName: 'Président du Comité' };
         }
-        if (prev.username === 'tresorier' && nextBuilding.committee?.treasurer) {
-          return { ...prev, fullName: nextBuilding.committee.treasurer };
+        if (prev.username === 'tresorier') {
+          return { ...prev, fullName: 'Trésorier du Comité' };
         }
-        if (prev.username === 'technique' && nextBuilding.committee?.technicalLead) {
-          return { ...prev, fullName: nextBuilding.committee.technicalLead };
+        if (prev.username === 'technique') {
+          return { ...prev, fullName: 'Responsable Technique' };
         }
         return prev;
       });

@@ -55,7 +55,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
     editingPayment ? editingPayment.paymentMethod : 'Espèces'
   );
   const [collectedBy, setCollectedBy] = useState<string>(
-    editingPayment ? editingPayment.collectedBy : data.building.syndicPresident
+    editingPayment ? editingPayment.collectedBy : 'Président du Comité'
   );
   const [notes, setNotes] = useState<string>(
     editingPayment ? editingPayment.notes || '' : 'Règlement cotisation en espèces'
@@ -99,7 +99,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
         amountDZD: Number(amount),
         paymentDate: isoDate,
         paymentMethod: method,
-        collectedBy: collectedBy.trim() || data.building.syndicPresident,
+        collectedBy: collectedBy.trim() || 'Président du Comité',
         notes,
       };
       onSavePayment(updatedPayment, printDirectly);
@@ -127,7 +127,7 @@ export const RecordPaymentModal: React.FC<RecordPaymentModalProps> = ({
       amountDZD: Number(amount),
       paymentDate: isoDate,
       paymentMethod: method,
-      collectedBy: collectedBy.trim() || data.building.syndicPresident,
+      collectedBy: collectedBy.trim() || 'Président du Comité',
       notes,
     };
 

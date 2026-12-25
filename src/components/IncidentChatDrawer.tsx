@@ -400,7 +400,7 @@ export const IncidentChatDrawer: React.FC<IncidentChatDrawerProps> = ({
                     ? `${lang === 'ar' ? 'المبلّغ:' : 'Demandeur :'} ${liveIncident.reportedBy}${liveIncident.reporterPinVerified ? ' · ✓ PIN vérifié' : ''
                     }`
                     : hasAccess
-                      ? `${lang === 'ar' ? 'سري مع الرئيس:' : 'Échange privé avec'} ${syndicPresident}`
+                      ? `${lang === 'ar' ? 'سري مع اللجنة' : 'Échange privé avec le Comité'}`
                       : lang === 'ar'
                         ? 'محادثة محمية خاصة بصاحب البلاغ ومكتب السانديك'
                         : 'Visible uniquement par le demandeur et le Syndic'}
